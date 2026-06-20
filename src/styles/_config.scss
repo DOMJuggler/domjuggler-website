@@ -1,0 +1,26 @@
+// Sass-only configuration: breakpoints + helpers.
+// Emits NO CSS on its own - safe to `@use` from many partials.
+
+$bp-sm: 640px; // small phones -> large phones
+$bp-md: 768px; // phone -> tablet
+$bp-lg: 1024px; // tablet -> small laptop (sidebar becomes fixed here)
+$bp-xl: 1280px; // laptop -> desktop (TOC column appears here)
+
+@mixin from($bp) {
+  @media (min-width: $bp) {
+    @content;
+  }
+}
+
+@mixin until($bp) {
+  @media (max-width: ($bp - 0.02px)) {
+    @content;
+  }
+}
+
+// Respect users who ask for less motion.
+@mixin motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    @content;
+  }
+}

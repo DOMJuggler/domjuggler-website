@@ -1,0 +1,544 @@
+{{> head
+  title="Examples"
+  description="Live domjuggler examples that start with plain enhance() and mount(), then show islands with full page bootstrap and module source."
+  ogTitle="domjuggler - Live examples"
+  ogDescription="Plain domjuggler demos first, then island examples with complete runtime bootstrap and module source."
+  ogUrl="https://domjuggler.com/examples"
+}}
+
+<main id="main-content" class="page-main">
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section__head">
+        <span class="section__eyebrow">Examples</span>
+        <h2 class="section__title">Start with plain DOMJuggler</h2>
+        <p class="section__lead">
+          These first examples do not use the island runtime. They show the core
+          page shape directly: HTML on the page, one JS module that imports
+          domjuggler, and the cleanup returned by <code>enhance()</code> or
+          <code>mount()</code> registered with the page owner.
+        </p>
+      </div>
+
+      <div class="examples-grid examples-grid--basics">
+        <section class="demo" data-example-enhance-counter>
+          <div class="demo__head">
+            <div><h3 class="demo__title">Enhance existing HTML</h3><p class="demo__desc">signal + text + on</p></div>
+            <span class="demo__badge">Plain enhance()</span>
+          </div>
+          <div class="demo__stage">
+            <div class="widget-count" data-example-count>0</div>
+            <div class="widget-row">
+              <button type="button" class="button button--primary button--sm" data-example-inc>+ Increment</button>
+              <button type="button" class="button button--secondary button--sm" data-example-reset>Reset</button>
+            </div>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">HTML - already rendered by the page</p>
+            <pre><code class="language-html">&lt;section data-example-enhance-counter&gt;
+  &lt;output data-example-count&gt;0&lt;/output&gt;
+  &lt;button type="button" data-example-inc&gt;+ Increment&lt;/button&gt;
+  &lt;button type="button" data-example-reset&gt;Reset&lt;/button&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">JS - page entry module</p>
+            <pre><code class="language-js">import { root, enhance, signal, text, on, onCleanup } from "domjuggler";
+
+root(() =&gt; {
+  const counter = document.querySelector("[data-example-enhance-counter]");
+  if (!counter) return;
+
+  const cleanup = enhance(counter, (scope) =&gt; {
+    const output = scope.querySelector("[data-example-count]");
+    const increment = scope.querySelector("[data-example-inc]");
+    const reset = scope.querySelector("[data-example-reset]");
+    const [count, setCount] = signal(0);
+
+    text(output, () =&gt; String(count()));
+    on(increment, "click", () =&gt; setCount((value) =&gt; value + 1));
+    on(reset, "click", () =&gt; setCount(0));
+  });
+
+  onCleanup(cleanup);
+});</code></pre>
+          </details>
+        </section>
+
+        <section class="demo">
+          <div class="demo__head">
+            <div><h3 class="demo__title">Mount client-owned DOM</h3><p class="demo__desc">mount + created elements</p></div>
+            <span class="demo__badge">Plain mount()</span>
+          </div>
+          <div class="demo__stage" data-example-mount-app>
+            <span class="demo__pending">waiting for mount…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">HTML - empty region the client owns</p>
+            <pre><code class="language-html">&lt;div data-example-mount-app&gt;&lt;/div&gt;</code></pre>
+            <p class="code-pair__label">JS - page entry module</p>
+            <pre><code class="language-js">import { root, mount, signal, text, on, onCleanup } from "domjuggler";
+
+root(() =&gt; {
+  const host = document.querySelector("[data-example-mount-app]");
+  if (!host) return;
+
+  const cleanup = mount(host, (scope) =&gt; {
+    const [count, setCount] = signal(0);
+    const output = document.createElement("output");
+    const increment = document.createElement("button");
+    const reset = document.createElement("button");
+
+    increment.type = "button";
+    increment.textContent = "+ Increment";
+    reset.type = "button";
+    reset.textContent = "Reset";
+
+    text(output, () =&gt; String(count()));
+    on(increment, "click", () =&gt; setCount((value) =&gt; value + 1));
+    on(reset, "click", () =&gt; setCount(0));
+
+    scope.append(output, increment, reset);
+  });
+
+  onCleanup(cleanup);
+});</code></pre>
+          </details>
+        </section>
+
+        <section class="demo" data-example-clock>
+          <div class="demo__head">
+            <div><h3 class="demo__title">Clean up external work</h3><p class="demo__desc">timer + onCleanup</p></div>
+            <span class="demo__badge">Manual cleanup</span>
+          </div>
+          <div class="demo__stage">
+            <time class="widget-readout" data-example-time>--:--:--</time>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">HTML - stable server-rendered target</p>
+            <pre><code class="language-html">&lt;section data-example-clock&gt;
+  &lt;time data-example-time&gt;--:--:--&lt;/time&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">JS - page entry module</p>
+            <pre><code class="language-js">import { root, enhance, signal, text, onCleanup } from "domjuggler";
+
+root(() =&gt; {
+  const clock = document.querySelector("[data-example-clock]");
+  if (!clock) return;
+
+  const cleanup = enhance(clock, (scope) =&gt; {
+    const output = scope.querySelector("[data-example-time]");
+    const [now, setNow] = signal(new Date());
+
+    text(output, () =&gt; now().toLocaleTimeString());
+
+    const intervalId = setInterval(() =&gt; {
+      setNow(new Date());
+    }, 1000);
+
+    onCleanup(() =&gt; {
+      clearInterval(intervalId);
+    });
+  });
+
+  onCleanup(cleanup);
+});</code></pre>
+          </details>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section__head">
+        <span class="section__eyebrow">Islands</span>
+        <h2 class="section__title">Then defer hydration with islands</h2>
+        <p class="section__lead">
+          Islands use the same DOMJuggler APIs, but the page first starts an
+          island runtime. The runtime scans HTML markers, imports modules from
+          an allowlist, calls each module's <code>init()</code>, and owns the
+          cleanup returned by that module.
+        </p>
+      </div>
+
+      <details class="example-setup">
+        <summary>Page bootstrap shared by the island demos</summary>
+        <p class="code-pair__label">HTML - load the page entry after the import map</p>
+        <pre><code class="language-html">&lt;script type="importmap"&gt;
+{
+  "imports": {
+    "domjuggler": "/assets/js/domjuggler.js"
+  }
+}
+&lt;/script&gt;
+&lt;script type="module" src="/assets/js/main.js"&gt;&lt;/script&gt;</code></pre>
+        <p class="code-pair__label">JS - /assets/js/main.js starts the island runtime once</p>
+        <pre><code class="language-js">import { root, onCleanup, createIslandRuntime } from "domjuggler";
+
+const ISLANDS = {
+  counter: () =&gt; import("./islands/counter.js"),
+  "reactive-bindings": () =&gt; import("./islands/reactive-bindings.js"),
+  "dynamic-list": () =&gt; import("./islands/dynamic-list.js"),
+  "async-data": () =&gt; import("./islands/async-data.js"),
+  "lazy-panel": () =&gt; import("./islands/lazy-panel.js"),
+};
+
+root(() =&gt; {
+  const runtime = createIslandRuntime({
+    resolve: (name) =&gt; {
+      const load = ISLANDS[name];
+      if (!load) throw new Error("Unknown island: " + name);
+      return load();
+    },
+    onError: (error, element, name) =&gt; {
+      console.error("[island:" + (name ?? "?") + "]", error);
+    },
+  });
+
+  const cleanupIslands = runtime.start(document);
+  onCleanup(cleanupIslands);
+});</code></pre>
+      </details>
+
+      <div class="examples-grid">
+
+        <!-- Counter -->
+        <section class="demo" data-island="counter" data-client="visible" data-props='{"start":3}'>
+          <div class="demo__head">
+            <div><h3 class="demo__title">Counter</h3><p class="demo__desc">signal + effect + on</p></div>
+            <span class="demo__badge">Hydrates when visible</span>
+          </div>
+          <div class="demo__stage">
+            <div class="widget-count" data-js-count>3</div>
+            <div class="widget-row">
+              <button type="button" class="button button--secondary button--sm" data-js-dec>− Decrement</button>
+              <button type="button" class="button button--primary button--sm" data-js-inc>+ Increment</button>
+              <button type="button" class="button button--secondary button--sm" data-js-reset>Reset</button>
+            </div>
+            <span class="demo__pending">waiting to hydrate…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <pre><code class="language-html">&lt;section class="demo" data-island="counter" data-client="visible" data-props='{"start":3}'&gt;
+  &lt;div class="demo__stage"&gt;
+    &lt;div class="widget-count" data-js-count&gt;3&lt;/div&gt;
+    &lt;div class="widget-row"&gt;
+      &lt;button type="button" data-js-dec&gt;− Decrement&lt;/button&gt;
+      &lt;button type="button" data-js-inc&gt;+ Increment&lt;/button&gt;
+      &lt;button type="button" data-js-reset&gt;Reset&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">Island module JS - /assets/js/islands/counter.js</p>
+            <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+
+export function init(el, props = {}) {
+  return enhance(el, (scope) =&gt; {
+    const start = Number.isFinite(+props.start) ? +props.start : 0;
+    const [count, setCount] = signal(start);
+
+    const output = scope.querySelector("[data-js-count]");
+    const inc = scope.querySelector("[data-js-inc]");
+    const dec = scope.querySelector("[data-js-dec]");
+    const reset = scope.querySelector("[data-js-reset]");
+
+    if (output) text(output, () =&gt; String(count()));
+    if (inc) on(inc, "click", () =&gt; setCount((n) =&gt; n + 1));
+    if (dec) on(dec, "click", () =&gt; setCount((n) =&gt; n - 1));
+    if (reset) on(reset, "click", () =&gt; setCount(start));
+
+    el.setAttribute("data-hydrated", "");
+  });
+}</code></pre>
+          </details>
+        </section>
+
+        <!-- Reactive bindings -->
+        <section class="demo" data-island="reactive-bindings" data-client="visible">
+          <div class="demo__head">
+            <div><h3 class="demo__title">Reactive bindings</h3><p class="demo__desc">prop + text + classList + attr</p></div>
+            <span class="demo__badge">Hydrates when visible</span>
+          </div>
+          <div class="demo__stage">
+            <div class="widget-row">
+              <input class="widget-input" type="text" data-js-name placeholder="Type your name…" value="" maxlength="40" />
+            </div>
+            <p>Hello, <strong data-js-greeting>stranger</strong>! That's <span data-js-len>0</span> characters.</p>
+            <span class="demo__pending">waiting to hydrate…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <pre><code class="language-html">&lt;section class="demo" data-island="reactive-bindings" data-client="visible"&gt;
+  &lt;div class="demo__stage"&gt;
+    &lt;input
+      data-js-name
+      type="text"
+      placeholder="Type your name…"
+      value=""
+      maxlength="40"
+    /&gt;
+    &lt;p&gt;
+      Hello, &lt;strong data-js-greeting&gt;stranger&lt;/strong&gt;!
+      That's &lt;span data-js-len&gt;0&lt;/span&gt; characters.
+    &lt;/p&gt;
+    &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">Island module JS - /assets/js/islands/reactive-bindings.js</p>
+            <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+
+export function init(el) {
+  return enhance(el, (scope) =&gt; {
+    const input = scope.querySelector("[data-js-name]");
+    const greeting = scope.querySelector("[data-js-greeting]");
+    const len = scope.querySelector("[data-js-len]");
+
+    const [name, setName] = signal(input?.value ?? "");
+
+    if (input) on(input, "input", (e) =&gt; setName(e.target.value));
+    if (greeting) text(greeting, () =&gt; name().trim() || "stranger");
+    if (len) text(len, () =&gt; String(name().length));
+
+    el.setAttribute("data-hydrated", "");
+  });
+}</code></pre>
+          </details>
+        </section>
+
+        <!-- Dynamic list -->
+        <section class="demo" data-island="dynamic-list" data-client="visible">
+          <div class="demo__head">
+            <div><h3 class="demo__title">Keyed list</h3><p class="demo__desc">each() with stable keys</p></div>
+            <span class="demo__badge">Hydrates when visible</span>
+          </div>
+          <div class="demo__stage">
+            <form class="widget-row" data-js-form>
+              <input class="widget-input" type="text" data-js-input placeholder="Add an item…" maxlength="40" />
+              <button type="submit" class="button button--primary button--sm">Add</button>
+            </form>
+            <ul class="widget-list" data-js-list></ul>
+            <span class="demo__pending">waiting to hydrate…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <pre><code class="language-html">&lt;section class="demo" data-island="dynamic-list" data-client="visible"&gt;
+  &lt;div class="demo__stage"&gt;
+    &lt;form data-js-form&gt;
+      &lt;input data-js-input placeholder="Add an item…" maxlength="40" /&gt;
+      &lt;button type="submit"&gt;Add&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;ul data-js-list&gt;&lt;/ul&gt;
+    &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">Island module JS - /assets/js/islands/dynamic-list.js</p>
+            <pre><code class="language-js">import { enhance, signal, each, when, on } from "domjuggler";
+
+function removeButton(label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-label", `Remove ${label}`);
+  button.textContent = "Remove";
+  return button;
+}
+
+export function init(el) {
+  return enhance(el, (scope) =&gt; {
+    const form = scope.querySelector("[data-js-form]");
+    const input = scope.querySelector("[data-js-input]");
+    const list = scope.querySelector("[data-js-list]");
+
+    let nextId = 3;
+    const [items, setItems] = signal([
+      { id: 1, label: "Enhance the DOM" },
+      { id: 2, label: "Ship less JavaScript" },
+    ]);
+
+    if (form) {
+      on(form, "submit", (event) =&gt; {
+        event.preventDefault();
+        const value = (input?.value || "").trim();
+        if (!value) return;
+
+        setItems((arr) =&gt; [...arr, { id: nextId++, label: value }]);
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+      });
+    }
+
+    if (list) {
+      each(list, items, (item) =&gt; item.id, (item) =&gt; {
+        const li = document.createElement("li");
+        const span = document.createElement("span");
+        const remove = removeButton(item.label);
+
+        span.textContent = item.label;
+        on(remove, "click", () =&gt; {
+          setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item.id));
+        });
+
+        li.append(span, remove);
+        return li;
+      });
+
+      when(list, () =&gt; items().length === 0, () =&gt; {
+        const li = document.createElement("li");
+        li.textContent = "Nothing here - add an item above.";
+        return li;
+      });
+    }
+
+    el.setAttribute("data-hydrated", "");
+  });
+}</code></pre>
+          </details>
+        </section>
+
+        <!-- Async data -->
+        <section class="demo" data-island="async-data" data-client="visible">
+          <div class="demo__head">
+            <div><h3 class="demo__title">Async data</h3><p class="demo__desc">when() + loading state</p></div>
+            <span class="demo__badge">Hydrates when visible</span>
+          </div>
+          <div class="demo__stage">
+            <div class="widget-row">
+              <button type="button" class="button button--primary button--sm" data-js-load>Load a fact</button>
+              <span class="widget-status" data-js-status>idle</span>
+            </div>
+            <div data-js-output class="widget-readout" style="min-width:0;text-align:left;width:100%">Press “Load a fact”.</div>
+            <span class="demo__pending">waiting to hydrate…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <pre><code class="language-html">&lt;section class="demo" data-island="async-data" data-client="visible"&gt;
+  &lt;div class="demo__stage"&gt;
+    &lt;button type="button" data-js-load&gt;Load a fact&lt;/button&gt;
+    &lt;span data-js-status&gt;idle&lt;/span&gt;
+    &lt;div data-js-output&gt;Press “Load a fact”.&lt;/div&gt;
+    &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">Island module JS - /assets/js/islands/async-data.js</p>
+            <pre><code class="language-js">import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
+
+const FACTS = [
+  "domjuggler enhances HTML instead of replacing it.",
+  "Effects, listeners, and observers are torn down with their scope.",
+  "Islands can hydrate on visible, idle, or media queries.",
+];
+
+function wait(ms, signal) {
+  return new Promise((resolve) =&gt; {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+
+    const id = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () =&gt; {
+      clearTimeout(id);
+      resolve();
+    }, { once: true });
+  });
+}
+
+export function init(el) {
+  return enhance(el, (scope) =&gt; {
+    const button = scope.querySelector("[data-js-load]");
+    const statusEl = scope.querySelector("[data-js-status]");
+    const output = scope.querySelector("[data-js-output]");
+    const [state, setState] = signal("idle");
+    let pendingRequest = null;
+
+    onCleanup(() =&gt; {
+      pendingRequest?.abort();
+    });
+
+    if (statusEl) {
+      text(statusEl, () =&gt; state());
+      effect(() =&gt; {
+        statusEl.classList.toggle("is-loading", state() === "loading");
+      });
+    }
+
+    if (button) {
+      on(button, "click", async () =&gt; {
+        if (state() === "loading") return;
+
+        const controller = new AbortController();
+        pendingRequest = controller;
+        setState("loading");
+        if (output) output.textContent = "Loading…";
+
+        try {
+          await wait(800, controller.signal);
+          if (controller.signal.aborted) return;
+
+          if (output) {
+            output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+          }
+          setState("done");
+        } finally {
+          if (pendingRequest === controller) pendingRequest = null;
+        }
+      });
+    }
+
+    el.setAttribute("data-hydrated", "");
+  });
+}</code></pre>
+          </details>
+        </section>
+
+        <!-- Lazy island (idle) -->
+        <section class="demo" data-island="lazy-panel" data-client="idle">
+          <div class="demo__head">
+            <div><h3 class="demo__title">Lazy island</h3><p class="demo__desc">hydrates when the browser goes idle</p></div>
+            <span class="demo__badge">Hydrates when idle</span>
+          </div>
+          <div class="demo__stage">
+            <p data-js-when class="widget-readout" style="min-width:0;text-align:left;width:100%">Not hydrated yet.</p>
+            <span class="demo__pending">waiting for idle…</span>
+          </div>
+          <details class="demo__source">
+            <summary>View source</summary>
+            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <pre><code class="language-html">&lt;section class="demo" data-island="lazy-panel" data-client="idle"&gt;
+  &lt;div class="demo__stage"&gt;
+    &lt;p data-js-when&gt;Not hydrated yet.&lt;/p&gt;
+    &lt;span class="demo__pending"&gt;waiting for idle…&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</code></pre>
+            <p class="code-pair__label">Island module JS - /assets/js/islands/lazy-panel.js</p>
+            <pre><code class="language-js">import { enhance } from "domjuggler";
+
+export function init(el) {
+  return enhance(el, (scope) =&gt; {
+    const target = scope.querySelector("[data-js-when]");
+
+    if (target) {
+      const time = new Date().toLocaleTimeString();
+      target.textContent = `Hydrated at ${time}, after the browser went idle.`;
+    }
+
+    el.setAttribute("data-hydrated", "");
+  });
+}</code></pre>
+          </details>
+        </section>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> footer}}

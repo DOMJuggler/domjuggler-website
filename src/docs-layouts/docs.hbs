@@ -1,0 +1,23 @@
+{{> head description=excerpt docsPage=true}}
+
+<div class="doc-grid">
+  {{> docs-sidebar-left}}
+
+  <main id="main-content" class="doc-main">
+    <div class="doc-main__inner">
+      {{> breadcrumbs}}
+      <article class="prose" data-js-doc-content>
+        <h1>{{title}}</h1>
+        {{#if publicationDate}}
+        <p class="doc-meta">Last updated {{formatDate date=publicationDate format='mmmm d, yyyy'}}</p>
+        {{/if}}
+        {{{content}}}
+      </article>
+      {{> prev-next}}
+    </div>
+  </main>
+
+  {{> toc}}
+</div>
+
+{{> footer}}

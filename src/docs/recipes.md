@@ -1,0 +1,419 @@
+---
+layout: "docs"
+title: "Recipes"
+publicationDate: "2026-06-10"
+tags:
+  - Guides
+excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
+ogTitle: "domjuggler - Recipes"
+ogDescription: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
+ogUrl: "https://domjuggler.com/docs/recipes"
+prev: "/docs/islands"
+prevTitle: "Islands"
+next: "/docs/api"
+nextTitle: "API reference"
+---
+Common user-facing patterns, each using the public API.
+
+## Counter In Existing HTML
+
+```html
+<section data-counter>
+  <button type="button" data-dec>-1</button>
+  <span data-count>0</span>
+  <button type="button" data-inc>+1</button>
+</section>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { enhance, on, text } from "domjuggler/dom";
+
+const root = document.querySelector("[data-counter]");
+
+if (root) {
+  const [count, setCount] = signal(0);
+
+  enhance(root, (scope) => {
+    const label = scope.querySelector("[data-count]");
+    const dec = scope.querySelector("[data-dec]");
+    const inc = scope.querySelector("[data-inc]");
+
+    if (!label || !dec || !inc) {
+      return;
+    }
+
+    text(label, count);
+    on(dec, "click", () => setCount((value) => value - 1));
+    on(inc, "click", () => setCount((value) => value + 1));
+  });
+}
+```
+
+## Toggle With ARIA, Class, And Style
+
+```html
+<section data-disclosure>
+  <button type="button" aria-expanded="false">Open</button>
+  <div class="panel" style="width: 100%">Panel content</div>
+</section>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { attr, classList, enhance, on, style, text } from "domjuggler/dom";
+
+const root = document.querySelector("[data-disclosure]");
+
+if (root) {
+  const [open, setOpen] = signal(false);
+
+  enhance(root, (scope) => {
+    const button = scope.querySelector("button");
+    const panel = scope.querySelector(".panel");
+
+    if (!button || !panel) {
+      return;
+    }
+
+    text(button, () => (open() ? "Close" : "Open"));
+    attr(button, "aria-expanded", () => (open() ? "true" : "false"));
+    classList(panel, () => ({ "is-open": open() }));
+    style(panel, () => ({ "--panel-opacity": open() ? 1 : 0 }));
+
+    on(button, "click", () => setOpen((value) => !value));
+  });
+}
+```
+
+## Disable A Button While Saving
+
+Use `prop()` for live disabled state.
+
+```html
+<form data-save-form>
+  <button type="submit">Save</button>
+</form>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { enhance, on, prop, text } from "domjuggler/dom";
+
+const form = document.querySelector("[data-save-form]"); // the <form> you pass in
+
+if (form) {
+  const [saving, setSaving] = signal(false);
+
+  enhance(form, (scope) => {
+    // scope is the same <form>; query its children from it.
+    const button = scope.querySelector("button[type='submit']"); // <button type=submit>
+
+    if (!button) {
+      return;
+    }
+
+    prop(button, "disabled", saving);
+    text(button, () => (saving() ? "Saving..." : "Save"));
+
+    on(scope, "submit", async (event) => {
+      event.preventDefault();
+      setSaving(true);
+
+      try {
+        await saveForm();
+      } finally {
+        setSaving(false);
+      }
+    });
+  });
+}
+```
+
+## Many Buttons With One Listener
+
+```html
+<div data-toolbar>
+  <button type="button" data-action="bold">Bold</button>
+  <button type="button" data-action="italic">Italic</button>
+  <button type="button" data-action="clear">Clear</button>
+</div>
+```
+
+```js
+import { enhance, on } from "domjuggler/dom";
+
+const toolbar = document.querySelector("[data-toolbar]"); // the <div> you pass in
+
+if (toolbar) {
+  enhance(toolbar, (scope) => {
+    on(scope, "click", (event) => {
+      const button = event.target.closest("button[data-action]"); // clicked <button>
+
+      if (!button || !scope.contains(button)) {
+        return;
+      }
+
+      runAction(button.dataset.action);
+    });
+  });
+}
+```
+
+This creates one listener instead of one listener per button.
+
+## Standalone Binding Outside A Scope
+
+```js
+import { signal } from "domjuggler/core";
+import { on, text } from "domjuggler/dom";
+
+const label = document.querySelector("#count"); // node the text is written into
+const button = document.querySelector("#inc"); // node the listener attaches to
+
+if (label && button) {
+  const [count, setCount] = signal(0);
+
+  const stopText = text(label, count); // (node, value)
+  const stopClick = on(button, "click", () => setCount((value) => value + 1));
+
+  // Later:
+  stopText();
+  stopClick();
+}
+```
+
+Outside `enhance()`, `mount()`, or `root()`, keep returned cleanups.
+
+## Manual Timer Cleanup
+
+```html
+<div data-clock><time></time></div>
+```
+
+```js
+import { onCleanup } from "domjuggler/core";
+import { enhance, text } from "domjuggler/dom";
+
+const clock = document.querySelector("[data-clock]"); // the <div> you pass in
+
+if (clock) {
+  enhance(clock, (scope) => {
+    const label = scope.querySelector("time"); // <time> selected from scope
+
+    if (!label) {
+      return;
+    }
+
+    const id = setInterval(() => {
+      text(label, new Date().toLocaleTimeString());
+    }, 1000);
+
+    onCleanup(() => {
+      clearInterval(id);
+    });
+  });
+}
+```
+
+Use the same pattern for observers, sockets, subscriptions, and third-party
+widgets.
+
+## Shared State Across Entry Files Or Islands
+
+Create one module that owns the signal.
+
+```js
+// counter-store.js
+import { signal } from "domjuggler/core";
+
+export const [count, setCount] = signal(0);
+```
+
+Use it from multiple entries.
+
+```js
+// counter-button.js
+import { mount, on, text } from "domjuggler/dom";
+import { count, setCount } from "./counter-store.js";
+
+export function init(element) {
+  return mount(element, (root) => {
+    const button = document.createElement("button");
+    const label = document.createElement("span");
+
+    button.type = "button";
+    button.append("+1 (", label, ")");
+    root.append(button);
+
+    text(label, count);
+    on(button, "click", () => setCount((value) => value + 1));
+  });
+}
+```
+
+```js
+// counter-readout.js
+import { mount, text } from "domjuggler/dom";
+import { count } from "./counter-store.js";
+
+export function init(element) {
+  return mount(element, (root) => {
+    const label = document.createElement("strong");
+
+    root.append("Total: ", label);
+    text(label, count);
+  });
+}
+```
+
+ESM module identity shares the signal. There is no separate store API.
+
+## Rescan Inserted Island HTML
+
+```js
+import { createIslandRuntime } from "domjuggler/islands";
+import DOMPurify from "dompurify";
+
+const islands = {
+  counter: () => import("/islands/counter.js"),
+  "lazy-panel": () => import("/islands/lazy-panel.js"),
+};
+
+const runtime = createIslandRuntime({
+  // Fetched HTML is untrusted, so resolve through an allowlist: no string
+  // from the page ever becomes an import path. Sanitizing alone does not
+  // cover this - DOMPurify keeps data-* attributes, so an injected
+  // data-island would survive it.
+  resolve: (name) => {
+    const load = islands[name];
+
+    if (!load) {
+      throw new Error(`Unknown island: ${name}`);
+    }
+
+    return load();
+  },
+});
+
+const cleanupPage = runtime.start(document);
+const results = document.querySelector("#results");
+let cleanupResults = () => {};
+
+async function replaceResults() {
+  const html = await fetch("/results").then((response) => response.text());
+
+  // Dispose islands from the previous result set before replacing its DOM.
+  cleanupResults();
+
+  // Sanitize HTML you did not author before it touches the live DOM.
+  results.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }));
+
+  cleanupResults = runtime.scan(results);
+}
+
+function disposePage() {
+  cleanupResults();
+  cleanupPage();
+}
+```
+
+`scan()` accepts any `ParentNode`, so you can scan only the new subtree. The
+sanitizer (here [DOMPurify](https://github.com/cure53/DOMPurify)) is your
+dependency, not domjuggler's. Treat both the fetched HTML and its island
+markers as untrusted - see
+[Treat island names and props as untrusted](/docs/islands#treat-island-names-and-props-as-untrusted).
+
+## Toggle a region with `when()`
+
+`when()` owns the DOM between a pair of comment anchors and swaps branches as the
+condition flips. The outgoing branch's scope (effects, cleanups, DOM) is disposed
+on each swap.
+
+```html
+<section data-panel>
+  <button id="toggle">Toggle</button>
+</section>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { enhance, on, text, when } from "domjuggler/dom";
+
+const panel = document.querySelector("[data-panel]"); // the <section> you pass in
+
+if (panel) {
+  const [open, setOpen] = signal(false);
+
+  enhance(panel, (scope) => {
+    const toggle = scope.querySelector("#toggle"); // <button id="toggle">
+
+    if (!toggle) {
+      return;
+    }
+
+    on(toggle, "click", () => setOpen((value) => !value));
+
+    when(
+      scope, // parent the region is written into
+      open, // condition (signal)
+      () => {
+        const body = document.createElement("div");
+        text(body, "Now open"); // a value, not a node
+        return body;
+      },
+      () => document.createTextNode("Collapsed"),
+    );
+  });
+}
+```
+
+The branch re-renders only when the boolean actually flips, so unrelated signal
+changes leave the open panel - and any state inside it - untouched.
+
+## Render a keyed list with `each()`
+
+`each()` renders one owner scope per item and reconciles by `key`. Persistent
+keys keep their DOM (moved when needed), new keys mount in list order, and
+removed keys dispose.
+
+```html
+<ul data-todos></ul>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { each, enhance, on, text } from "domjuggler/dom";
+
+const list = document.querySelector("[data-todos]"); // the <ul> you pass in
+const [todos, setTodos] = signal([{ id: 1, label: "First" }]);
+
+if (list) {
+  enhance(list, (scope) => {
+    each(
+      scope, // parent the rows are written into
+      todos, // the list (signal)
+      (todo) => todo.id, // key
+      (todo) => {
+        const li = document.createElement("li"); // row node returned to each()
+        text(li, todo.label); // rendered once per key
+        on(li.appendChild(removeButton()), "click", () =>
+          setTodos((items) => items.filter((item) => item.id !== todo.id)),
+        );
+        return li;
+      },
+    );
+  });
+}
+
+function addTodo(label) {
+  setTodos((items) => [...items, { id: nextId(), label }]);
+}
+```
+
+Because rows are keyed, render runs once per `id`. To update a row's contents,
+drive them with signals the render closes over rather than relying on re-render.
+Reordering the array moves the existing DOM nodes instead of rebuilding them.
+
+Use `options.before` on either operator to insert the region before an existing
+child of the parent instead of appending it.

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://domjuggler.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://domjuggler.com/docs</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://domjuggler.com/examples</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://domjuggler.com/docs/getting-started</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/browser-without-bundler</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/core</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/dom</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/lifecycle-and-cleanup</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/islands</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/recipes</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/api</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/architecture</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/technical-tutorial</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://domjuggler.com/docs/technical-deep-dive</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+</urlset>

@@ -1,0 +1,398 @@
+---
+layout: "docs"
+title: "DOM guide"
+publicationDate: "2026-06-10"
+tags:
+  - Concepts
+excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
+ogTitle: "domjuggler - DOM guide"
+ogDescription: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
+ogUrl: "https://domjuggler.com/docs/dom"
+prev: "/docs/core"
+prevTitle: "Core reactivity"
+next: "/docs/lifecycle-and-cleanup"
+nextTitle: "Lifecycle & cleanup"
+---
+The `dom` entry point contains helpers for attaching behavior to real DOM
+nodes. It is enhancement-first: existing HTML stays in place unless you choose
+`mount()`.
+
+```js
+import {
+  attr,
+  classList,
+  each,
+  enhance,
+  mount,
+  on,
+  prop,
+  style,
+  text,
+  when,
+} from "domjuggler/dom";
+```
+
+## Naming Used In These Examples
+
+The focused snippets name each argument by its role, not by a fixed identity -
+the same element can be a container in one snippet and a selected child in
+another:
+
+- The **container** is the element you pass in as the first argument to
+  `enhance()`, `mount()`, `when()`, or `each()`. It is `root` when handed to
+  `enhance()` / `mount()`, `scope` for that same element inside the callback, and
+  `parent` for the element `when()` / `each()` write into. When a snippet selects
+  it up front it is named for its markup, e.g. `form`, `panel`, `list`.
+- **Child elements** are nodes selected out of the container, such as
+  `const button = scope.querySelector("button")`. They are named for what they
+  are: `button`, `label`, `input`, `toggle`.
+- `count`, `open`, `saving`, `todos`, … are **signals or plain values**, never
+  DOM nodes.
+
+These focused snippets assume the selected nodes exist, so they skip the null
+checks a real script should keep (the [Recipes](/docs/recipes) show the guarded
+form).
+
+So in `text(label, count)`, `label` is the element written to and `count` is the
+value written into it.
+
+## `enhance(root, setup)`
+
+Use `enhance()` for existing HTML.
+
+```js
+// root is the existing element you pass in (e.g. document.querySelector("#app")).
+const cleanup = enhance(root, (scope) => {
+  // scope is that same element; query its children from it.
+  text(scope.querySelector("[data-label]"), "Ready"); // node, then value
+  on(scope.querySelector("button"), "click", save); // node, event, handler
+});
+```
+
+Behavior:
+
+- creates an owner scope
+- runs setup immediately
+- preserves existing children
+- accepts setup callbacks that return nothing or return a cleanup function
+- returns a cleanup function
+
+Inside setup, `text`, `attr`, `prop`, `classList`, `style`, `on`, `effect`, and
+`onCleanup` are owned by the enhancement scope.
+
+## `mount(root, setup)`
+
+Use `mount()` when JavaScript owns the container contents.
+
+```js
+// root is the container you pass in; mount() clears it, then you fill it.
+const cleanup = mount(root, (scope) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Save";
+  scope.append(button);
+  on(button, "click", save);
+});
+```
+
+Behavior:
+
+- clears existing children before setup
+- then behaves like `enhance()`
+- cleanup stops future work but does not restore old DOM
+- if setup throws, cleared children are not restored
+
+## Choosing `enhance()` vs `mount()`: the SSR boundary
+
+domjuggler brings no server-side rendering of its own - the host (a static site
+generator, a backend, or a template) produces the HTML. So the choice between
+`enhance()` and `mount()` is really a choice about *where the markup for a region
+comes from*, and it has consequences beyond the decision rule.
+
+`enhance()` keeps the server-rendered content in the initial HTML:
+
+- the content is in the page before any JavaScript runs - good for SEO, for
+  readers without JavaScript, and for avoiding layout shift
+- but it couples your setup to that markup's structure: if a template renames or
+  restructures an element your setup queries, that drift surfaces only in your
+  own selector code. The bindings themselves take a real node - `text()`,
+  `attr()`, and the rest throw if you hand them `null` - so an unguarded
+  `scope.querySelector(...)` that no longer matches throws, while a guarded
+  selector (`const el = scope.querySelector(...); if (!el) return;`) silently
+  skips its binding. domjuggler ships no dev-only warning for a missing target
+  (a deliberate choice - no zero-cost mechanism reaches the no-bundler
+  audience), so the markup contract is yours to keep
+
+`mount()` renders the region from the client:
+
+- it decouples the script from the server markup - the script owns the contents
+- but that region has **no** server-rendered content: it is not crawlable, it is
+  invisible without JavaScript, and it can cause layout shift as it fills in
+
+The upside of this model, on both sides, is that domjuggler has no virtual-DOM
+hydration-mismatch bug class: `enhance()` reads existing nodes and binds to them
+rather than reconciling a fresh client render against the server tree, and
+`mount()` starts from an empty container. There is no "server and client
+rendered different trees" failure mode to debug.
+
+Practical rule: use `enhance()` when the region's existing HTML is part of what
+the user should see (and you accept coupling to that markup); use `mount()` when
+the script renders the region's contents from scratch (and you accept that the
+region is client-only). The same boundary applies inside islands - an island
+marker that already contains server-rendered content can `enhance(el, …)`, while
+an empty marker uses `mount(el, …)`. See [Islands](/docs/islands) and
+[Architecture](/docs/architecture).
+
+## `text(node, value)`
+
+Sets `textContent`.
+
+```js
+text(label, "Ready");
+text(label, () => `Count: ${count()}`);
+```
+
+Notes:
+
+- static values are one-shot writes
+- accessor values update reactively
+- the target node's children are replaced with text
+- outside an owner scope, keep the returned cleanup
+
+`text()` sets the node's text content, replacing **all** existing child nodes
+with a single text node. In an enhance-first page this means `text(el, …)` on an
+element that contains child elements removes them. Target a dedicated text holder
+(for example a `<span>`) when the surrounding markup must be preserved.
+
+## `attr(node, name, value)`
+
+Sets or removes an attribute.
+
+```js
+attr(button, "aria-expanded", () => (open() ? "true" : "false"));
+attr(button, "disabled", () => saving());
+```
+
+Removal rules:
+
+- `false`, `null`, and `undefined` remove the attribute
+- everything else is converted to string and set
+- `""` sets an empty attribute
+
+Use `attr()` for ARIA, `data-*`, metadata, and HTML attributes.
+
+`attr()` removes the attribute when the resolved value is `false`, `null`, or
+`undefined`, which is what you want for boolean attributes like `disabled`. ARIA
+states are different: `aria-hidden`, `aria-expanded`, `aria-checked`, and friends
+treat the string `"false"` as a meaningful value, so passing the boolean `false`
+removes the state instead of setting it. Pass a string for ARIA states:
+
+```js
+// Removes aria-expanded when closed (usually not what you want):
+attr(button, "aria-expanded", () => open());
+
+// Sets aria-expanded="true" / "false":
+attr(button, "aria-expanded", () => String(open()));
+```
+
+## `prop(node, name, value)`
+
+Writes a DOM property.
+
+```js
+prop(input, "value", name);
+prop(checkbox, "checked", enabled);
+prop(button, "disabled", saving);
+```
+
+Use `prop()` for live DOM state such as `value`, `checked`, `disabled`,
+`indeterminate`, and selection properties.
+
+Rule of thumb:
+
+- `attr()` changes markup attributes
+- `prop()` changes live DOM object state
+
+For a button disabled state, prefer `prop(button, "disabled", saving)` unless
+you intentionally need the HTML attribute.
+
+## `classList(node, value)`
+
+Patches controlled class names while preserving unrelated classes.
+
+```js
+classList(panel, "is-open");
+classList(panel, ["is-open", "from-keyboard"]);
+classList(panel, () => ({
+  "is-open": open(),
+  "is-saving": saving(),
+}));
+```
+
+Supported values:
+
+- string: split by whitespace
+- array of strings: each string is split by whitespace
+- object map: truthy values add the key, falsy values remove the key
+
+Only classes controlled by this binding are removed on later updates. Classes
+that were already on the element from SSR or third-party code are preserved.
+
+## `style(node, value)`
+
+Patches controlled inline style properties while preserving unrelated inline
+styles.
+
+```js
+style(panel, "opacity: 1; --state: open;");
+style(panel, {
+  color: "green",
+  "font-size": "14px",
+  "--panel-height": `${height()}px`,
+  opacity: open() ? 1 : 0,
+});
+```
+
+Supported values:
+
+- CSS declaration string
+- object of property names to string, number, null, or undefined
+
+Notes:
+
+- custom properties and kebab-case names use `setProperty`
+- camelCase names are assigned directly
+- `null` and `undefined` clear a controlled property
+- numeric `0` is set as `"0"`, not cleared
+
+String style values are parsed as CSS declarations on every update, which
+allocates a throwaway element to do the parsing. For styles that change often,
+prefer the object form - it is applied property-by-property with no parse step:
+
+```js
+// Re-parses the CSS string on every change:
+style(panel, () => `opacity: ${open() ? 1 : 0}`);
+
+// No parse; updates only the named properties:
+style(panel, () => ({ opacity: open() ? 1 : 0 }));
+```
+
+## `on(target, type, handler, options)`
+
+Adds an event listener and returns cleanup.
+
+```js
+on(button, "click", () => setOpen((value) => !value));
+on(form, "submit", handleSubmit, { capture: true });
+```
+
+Inside `enhance()`, `mount()`, or `root()`, cleanup is automatic. Outside a
+scope, keep and call the returned cleanup.
+
+For many buttons, prefer event delegation:
+
+```js
+// The [data-toolbar] element is passed in; scope is that same node.
+enhance(document.querySelector("[data-toolbar]"), (scope) => {
+  on(scope, "click", (event) => {
+    const button = event.target.closest("button[data-action]"); // clicked <button>
+
+    if (!button || !scope.contains(button)) {
+      return;
+    }
+
+    runAction(button.dataset.action);
+  });
+});
+```
+
+## `when(parent, condition, render, fallback?, options?)`
+
+An anchored conditional region. `when()` inserts a pair of comment anchors into
+`parent` and renders `render` while `condition` is truthy, or `fallback` (if
+given) while it is falsy, swapping the DOM between the anchors as the boolean
+flips.
+
+```js
+when(
+  panel, // parent element the region is written into
+  open, // condition (signal)
+  () => {
+    const body = document.createElement("div");
+    text(body, "Now open"); // a value, not a node
+    return body;
+  },
+  () => document.createTextNode("Closed"),
+);
+```
+
+Behavior:
+
+- `condition` may be a static boolean or a reactive accessor
+- `render` and `fallback` return a `Node`, a `DocumentFragment`, a readonly
+  array of nodes, or nothing
+- the active branch runs inside its own owner scope; swapping disposes the
+  outgoing branch's effects, cleanups, and DOM before the next branch renders
+- it re-renders only when the boolean actually flips, so an upstream change that
+  leaves the condition unchanged keeps the current branch and its state
+- only the region between the anchors is touched; surrounding markup is left
+  alone
+- returns a cleanup that disposes the active branch and removes the anchors
+
+Use `options.before` to insert the region before an existing child of `parent`
+instead of appending it.
+
+## `each(parent, list, key, render, options?)`
+
+An anchored keyed list region. `each()` renders one scope per item of `list`
+between comment anchors, then reconciles on every change: rows whose `key`
+persists keep their DOM (moved when needed), new keys mount, and removed keys
+dispose.
+
+```js
+each(
+  list, // parent element the rows are written into
+  todos, // the list (signal)
+  (todo) => todo.id, // key
+  (todo) => {
+    const li = document.createElement("li"); // row node returned to each()
+    text(li, todo.label); // rendered once per key
+    return li;
+  },
+);
+```
+
+Behavior:
+
+- `list` may be a static array or a reactive accessor
+- `key(item, index)` gives each item a stable identity; keys must be unique
+  within the list, as duplicate keys produce undefined reconciliation
+- `render(item, index, key)` returns a `Node`, a `DocumentFragment`, a readonly
+  array of nodes, or nothing, and runs once per key in list order
+- identity comes from `key`, so a row survives reorders rather than being
+  re-rendered; drive per-item updates with signals the render closes over
+- each row runs inside its own owner scope; removing an item disposes that
+  scope's effects, cleanups, and DOM
+- reconciliation uses start/end synchronisation plus a keyed map for the middle;
+  it favors correctness and linear common cases over minimal DOM moves
+- returns a cleanup that disposes every row and removes the anchors
+
+Use `options.before` to insert the list before an existing child of `parent`.
+
+## Static Values vs Accessors
+
+All DOM write helpers use this rule:
+
+- static value: write once, return no-op cleanup
+- accessor value: create an effect, update when dependencies change, return
+  effect cleanup
+
+```js
+text(label, "Ready"); // one-shot
+text(label, () => status()); // reactive
+```
+
+Read next:
+
+- [Lifecycle and Cleanup](/docs/lifecycle-and-cleanup)
+- [Recipes](/docs/recipes)

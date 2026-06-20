@@ -1,0 +1,345 @@
+@use "config" as *;
+
+// ---- Section scaffolding ---------------------------------------------------
+.section {
+  min-width: 0;
+  padding: 4rem 0;
+
+  @include from($bp-md) {
+    padding: 5.5rem 0;
+  }
+}
+
+.section--tight {
+  padding-top: 0;
+}
+
+.section__head {
+  max-width: 640px;
+  margin-bottom: 2.5rem;
+}
+
+.section__eyebrow {
+  display: inline-block;
+  color: var(--color-text-faint);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.section__title {
+  font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.1rem);
+  letter-spacing: -0.025em;
+}
+
+.section__lead {
+  margin-top: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+// ---- Hero ------------------------------------------------------------------
+.hero {
+  position: relative;
+  padding: 4rem 0 3rem;
+  text-align: center;
+  overflow: hidden;
+
+  @include from($bp-md) {
+    padding: 6rem 0 4rem;
+  }
+}
+
+// Subtle dotted backdrop, fading out - pure CSS, monochrome.
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    var(--color-border-strong) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(
+    ellipse 60% 55% at 50% 35%,
+    #000 0%,
+    transparent 75%
+  );
+  mask-image: radial-gradient(
+    ellipse 60% 55% at 50% 35%,
+    #000 0%,
+    transparent 75%
+  );
+}
+
+.hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem 0.35rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-bottom: 1.75rem;
+
+  img {
+    width: 18px;
+    height: 18px;
+  }
+
+  strong {
+    color: var(--color-text-strong);
+    font-weight: 600;
+  }
+}
+
+.hero__title {
+  font-size: clamp(2.4rem, 1.6rem + 4vw, 4.25rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  margin-inline: auto;
+  max-width: 14ch;
+}
+
+.hero__subtitle {
+  margin: 1.5rem auto 0;
+  max-width: 56ch;
+  color: var(--color-text-muted);
+  font-size: clamp(1.05rem, 1rem + 0.4vw, 1.3rem);
+  line-height: 1.6;
+}
+
+.hero__actions {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+// Install command pill in the hero.
+.hero__install {
+  margin: 1.5rem auto 0;
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--color-text);
+
+  .hero__install-prompt {
+    color: var(--color-text-faint);
+    user-select: none;
+  }
+}
+
+// ---- Feature grid ----------------------------------------------------------
+.features {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+
+  @include from($bp-sm) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @include from($bp-lg) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.feature-card {
+  min-width: 0;
+  padding: 1.6rem;
+  background: var(--color-bg);
+  transition: background-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    background: var(--color-surface);
+  }
+
+  &__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-strong);
+    margin-bottom: 1rem;
+
+    svg {
+      width: 19px;
+      height: 19px;
+    }
+  }
+
+  &__title {
+    font-size: 1.0rem;
+    margin-bottom: 0.4rem;
+  }
+
+  &__text {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+}
+
+// ---- Split: copy + code ----------------------------------------------------
+.split {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+
+  @include from($bp-lg) {
+    grid-template-columns: 1fr 1.05fr;
+  }
+}
+
+// A framed window/terminal card for code on the landing.
+.window {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.window__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+
+  span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--color-border-strong);
+  }
+
+  .window__title {
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    margin-left: 0.5rem;
+    color: var(--color-text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+}
+
+.window pre {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+// ---- Quick start -----------------------------------------------------------
+.quickstart {
+  min-width: 0;
+  display: grid;
+  gap: 2rem;
+}
+
+.quickstart__item {
+  min-width: 0;
+
+  & + & {
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.quickstart__title {
+  font-size: 1.05rem;
+  margin-bottom: 0.45rem;
+}
+
+.quickstart__text {
+  max-width: 62ch;
+  margin: 0 0 1rem;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.quickstart__code-label {
+  margin: 1rem 0 0.4rem;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.quickstart .tabs {
+  margin: 0;
+}
+
+.quickstart > .quickstart__item > pre,
+.quickstart > .quickstart__item > .code-block {
+  margin-top: 1rem;
+}
+
+.quickstart > .quickstart__item > .quickstart__code-label + pre,
+.quickstart > .quickstart__item > .quickstart__code-label + .code-block {
+  margin-top: 0;
+}
+
+// ---- CTA band --------------------------------------------------------------
+.cta {
+  min-width: 0;
+  text-align: center;
+  padding: 4rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(
+      ellipse 80% 120% at 50% 0%,
+      var(--color-surface),
+      var(--color-bg)
+    );
+
+  &__title {
+    font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.1rem);
+    letter-spacing: -0.025em;
+  }
+
+  &__text {
+    margin: 0.9rem auto 0;
+    max-width: 48ch;
+    color: var(--color-text-muted);
+  }
+
+  &__actions {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+  }
+}

@@ -1,0 +1,101 @@
+@use "config" as *;
+
+// ---- Breadcrumbs -----------------------------------------------------------
+.breadcrumbs {
+  margin-bottom: 1.5rem;
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--color-text-faint);
+  }
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .breadcrumbs__sep {
+    color: var(--color-border-strong);
+  }
+
+  a {
+    color: var(--color-text-muted);
+    transition: color var(--dur-fast) var(--ease);
+
+    &:hover {
+      color: var(--color-text-strong);
+    }
+  }
+
+  [aria-current="page"] {
+    color: var(--color-text-muted);
+  }
+}
+
+// ---- Prev / next -----------------------------------------------------------
+.prev-next {
+  display: grid;
+  gap: 1rem;
+  margin-top: 4rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-border);
+
+  @include from($bp-sm) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.prev-next__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-hover);
+  }
+
+  &--next {
+    text-align: right;
+    align-items: flex-end;
+
+    // Keep "next" in the right column even when "prev" is absent.
+    @include from($bp-sm) {
+      grid-column: 2;
+    }
+  }
+
+  &--prev {
+    @include from($bp-sm) {
+      grid-column: 1;
+    }
+  }
+
+  &__label {
+    color: var(--color-text-faint);
+    font-size: 0.75rem;
+    font-weight: 550;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  &__title {
+    color: var(--color-text-strong);
+    font-size: 0.95rem;
+    font-weight: 550;
+  }
+}

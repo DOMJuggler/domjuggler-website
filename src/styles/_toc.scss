@@ -1,0 +1,62 @@
+@use "config" as *;
+
+.toc {
+  display: none;
+
+  @include from($bp-xl) {
+    display: block;
+    align-self: start;
+    position: sticky;
+    top: var(--header-h);
+    max-height: calc(100vh - var(--header-h));
+    overflow-y: auto;
+    padding: 2.5rem 1.25rem 3rem 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+}
+
+.toc__title {
+  color: var(--color-text-faint);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.toc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--color-border);
+}
+
+.toc__link {
+  display: block;
+  padding: 0.3rem 0 0.3rem 0.85rem;
+  margin-left: -1px;
+  border-left: 1.5px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    color: var(--color-text-strong);
+  }
+
+  &[aria-current="true"] {
+    color: var(--color-text-strong);
+    border-left-color: var(--color-text-strong);
+    font-weight: 500;
+  }
+
+  // h3 entries indent under their h2.
+  &--h3 {
+    padding-left: 1.6rem;
+    font-size: 0.78rem;
+  }
+}

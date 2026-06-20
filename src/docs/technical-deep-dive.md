@@ -1,0 +1,537 @@
+---
+layout: "docs"
+title: "Technical deep dive"
+publicationDate: "2026-06-10"
+tags:
+  - Internals
+excerpt: "A deep look at the implementation: scheduling, reconciliation, and the ownership model."
+ogTitle: "domjuggler - Technical deep dive"
+ogDescription: "A deep look at the implementation: scheduling, reconciliation, and the ownership model."
+ogUrl: "https://domjuggler.com/docs/technical-deep-dive"
+prev: "/docs/technical-tutorial"
+prevTitle: "Technical tutorial"
+---
+This is the long source-tree walkthrough for maintainers. New users should
+start with [Docs Home](/docs) and [Getting Started](/docs/getting-started).
+
+This guide is for engineers who want to understand how `domjuggler` is
+structured, how the pieces fit together, and how it can be used across
+progressive-enhancement, islands, and single-page-app workflows.
+
+Read this as a "how the system is built" walkthrough, not as the first consumer
+API tutorial. For practical cleanup rules and memory-leak prevention examples,
+read [Lifecycle and Cleanup](/docs/lifecycle-and-cleanup).
+
+## 1. The Mental Model
+
+`domjuggler` is split into three public layers:
+
+- `core`: fine-grained reactive primitives
+- `dom`: DOM-first enhancement helpers
+- `islands`: host-agnostic client bootstrapping for interactive regions
+
+The package is intentionally browser-first and ESM-only.
+
+The key design rule is:
+
+- `core` should know nothing about the DOM
+- `dom` should know nothing about site generators
+- `islands` should know how to discover and hydrate browser islands, but not how a specific host generated the HTML
+
+The root public entry point in [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts) simply curates exports from those three layers. It does not add extra runtime logic.
+
+## 2. How the Package Is Built
+
+### Public entry points
+
+The package exports are defined manually in [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json):
+
+- `domjuggler`
+- `domjuggler/core`
+- `domjuggler/dom`
+- `domjuggler/islands`
+
+Those map to these source entry files:
+
+- [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts)
+- [src/core/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/index.ts)
+- [src/dom/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/index.ts)
+- [src/islands/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts)
+
+This is an important part of the package shape. The public API is curated on
+purpose, and internal helpers such as island scanning and prop parsing are kept
+private.
+
+### Build pipeline
+
+The library build is configured in [tsdown.config.ts](https://github.com/domjuggler/domjuggler/blob/main/tsdown.config.ts).
+
+It:
+
+- builds multiple ESM entry points
+- targets browsers, not Node
+- outputs to `dist/`
+- emits minified output and declaration files (no source maps)
+
+The result is a small package shape that works well across the spectrum: progressively-enhanced pages, islands, multi-entry browser projects, and JavaScript-owned single-page apps.
+
+### Validation and tests
+
+Validation is spread across a few places:
+
+- [vitest.config.ts](https://github.com/domjuggler/domjuggler/blob/main/vitest.config.ts) defines separate `unit` and `browser` projects
+- [tests/unit/exports.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/exports.test.ts) validates the public surface and cleanup scope basics
+- [tests/unit/core-reactivity.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/core-reactivity.test.ts) validates initial core graph behavior
+- [tests/browser/smoke.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/smoke.browser.test.ts) validates browser DOM access and parts of the islands lifecycle
+- [tests/browser/islands.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/islands.browser.test.ts) validates the islands `onError` policy, all four activation strategies, and retry/disposal robustness
+- [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json) wires `publint` and `attw` into the release checks
+
+The unit and browser projects cover the public surface, the core graph, the DOM
+bindings (including anchored `when()` and keyed `each()`), and the islands
+runtime - including the `onError` policy and all four activation strategies.
+Leak-focused tests, a benchmark harness, a size report, a publish-contents
+gate, an HTML-sink source guard (`npm run check:sinks`), and an opt-in
+cross-browser matrix round out the validation (see
+[Architecture](/docs/architecture) for the tooling overview).
+
+## 3. Source Tree Walkthrough
+
+### Root module
+
+Relevant files:
+
+- [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts)
+
+Responsibility:
+
+- re-export the public API
+- keep the package surface small and intentional
+
+There is no hidden runtime in the root module. It is only a curated facade.
+
+### Core layer
+
+Relevant files:
+
+- [src/core/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/index.ts)
+- [src/core/types.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/types.ts)
+- [src/core/signal.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/signal.ts)
+- [src/core/memo.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/memo.ts)
+- [src/core/effect.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/effect.ts)
+- [src/core/batch.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/batch.ts)
+- [src/core/root.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/root.ts)
+- [src/core/cleanup.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/cleanup.ts)
+- [src/core/untrack.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/untrack.ts)
+- [src/internal/graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)
+- [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)
+
+#### `types.ts`
+
+[src/core/types.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/types.ts) defines the shared vocabulary used everywhere else:
+
+- `Cleanup`
+- `MaybeCleanup`
+- `Accessor<T>`
+- `Setter<T>`
+- `MaybeAccessor<T>`
+
+These types are foundational because both the reactive layer and the DOM layer use them.
+
+#### Cleanup and scope management
+
+[src/core/cleanup.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/cleanup.ts) registers cleanup callbacks with the current owner.
+
+It provides:
+
+- `onCleanup(cleanup)`
+- `runCleanups(cleanups)`
+
+How it works:
+
+- `onCleanup()` appends into the active owner cleanup list
+- `runCleanups()` drains an explicit cleanup array in reverse order
+- effect reruns reset owned children and per-run cleanups before executing again
+
+This gives the project owner-linked LIFO cleanup behavior.
+
+#### `root()`
+
+[src/core/root.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/root.ts) creates an owner boundary and gives you a `dispose()` function for the created scope.
+
+It:
+
+- creates an owner boundary
+- it lets nested code register cleanups via `onCleanup()`
+- it owns nested effects and memos created inside the root
+- calling the returned dispose function tears down child owners and cleanups
+
+#### `signal()`
+
+[src/core/signal.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/signal.ts) creates a tracked source node and returns:
+
+- a getter
+- a setter
+
+It supports:
+
+- reading the current value
+- writing a raw value
+- writing with an updater function
+- dependency tracking
+- `Object.is` equality no-op behavior
+- subscriber notification
+- graph propagation
+
+#### `memo()`
+
+[src/core/memo.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/memo.ts) creates a lazy cached computation.
+
+It:
+
+- tracks upstream sources when read
+- caches its value
+- becomes dirty or `check` when upstream sources change
+- recomputes lazily on demand
+- uses `Object.is` to avoid waking downstream subscribers when output is unchanged
+- keeps serving the last cached value when read after its owner is disposed; a
+  read throws only if the memo was disposed before it ever computed
+
+#### `effect()`
+
+[src/core/effect.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/effect.ts) creates an eager computation.
+
+It behaves as follows:
+
+- `fn` runs once immediately
+- `onCleanup()` calls inside the effect are captured
+- if `fn` returns a cleanup function, that cleanup is captured too
+- the effect reruns when tracked signals or memos change
+- the runtime unsubscribes and resubscribes on each rerun
+- queued reruns are deduplicated and flushed synchronously outside batches
+- the returned dispose function unsubscribes the effect and runs owned cleanups
+
+#### `batch()` and `untrack()`
+
+- [src/core/batch.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/batch.ts)
+- [src/core/untrack.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/untrack.ts)
+
+Behavior:
+
+- `batch()` coalesces downstream effect work and flushes synchronously on outermost exit
+- `untrack()` suppresses dependency collection without changing owner context
+
+#### Graph and owner internals
+
+- [src/internal/graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)
+- [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)
+
+These hold the runtime foundation:
+
+- `SignalNode`, `MemoNode`, and `EffectNode`
+- `clean`, `check`, `dirty`, `running`, and `disposed` states
+- synchronous flush queue with effect deduplication
+- nested owner tree disposal
+
+This core is intentionally small.
+
+### DOM layer
+
+Relevant files:
+
+- [src/dom/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/index.ts)
+- [src/dom/enhance.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/enhance.ts)
+- [src/dom/mount.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/mount.ts)
+- [src/dom/text.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/text.ts)
+- [src/dom/attr.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/attr.ts)
+- [src/dom/prop.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/prop.ts)
+- [src/dom/class-list.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/class-list.ts)
+- [src/dom/style.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/style.ts)
+- [src/dom/on.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/on.ts)
+- [src/dom/when.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/when.ts)
+- [src/dom/each.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts)
+- [src/dom/region.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/region.ts)
+- [src/internal/utils.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/utils.ts)
+
+#### `enhance()`
+
+[src/dom/enhance.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/enhance.ts) is the primary DOM helper.
+
+It:
+
+- creates a reactive root scope using `root()`
+- runs a setup function against an existing DOM subtree
+- returns a combined cleanup that first runs the setup cleanup, then disposes the root scope
+
+This is the key progressive-enhancement primitive.
+
+#### `mount()`
+
+[src/dom/mount.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/mount.ts) is the "client owns this container" version of `enhance()`.
+
+It clears existing container children before setup runs, then creates the same disposable root scope used by `enhance()`.
+
+#### Reactive DOM write helpers
+
+These all accept static values or `MaybeAccessor` values:
+
+- [src/dom/text.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/text.ts)
+- [src/dom/attr.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/attr.ts)
+- [src/dom/prop.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/prop.ts)
+- [src/dom/class-list.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/class-list.ts)
+- [src/dom/style.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/style.ts)
+
+Behavior:
+
+- `text()` writes `textContent`, replaces the target node's children with text, and updates when an accessor changes
+- `attr()` sets or removes an attribute and updates when an accessor changes
+- `prop()` writes a DOM property and updates when an accessor changes
+- `classList()` patches controlled class names from string, array, or object-map values without removing unrelated classes
+- `style()` patches controlled declarations from a CSS string or property object without removing unrelated inline styles
+- static values remain one-shot writes, avoid effect allocation, and return a no-op cleanup
+
+Accessor values are bound through effects. Inside `enhance()` or `root()` those effects are scope-owned automatically; outside a scope, keep and call the returned cleanup.
+
+#### `on()`
+
+[src/dom/on.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/on.ts):
+
+- adds an event listener
+- returns a cleanup function that removes it
+- registers that cleanup with the current owner scope when called inside `enhance()` or `root()`
+
+This pairs naturally with `enhance()` and the cleanup scope behavior.
+
+#### `when()` and `each()`
+
+- [src/dom/when.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/when.ts)
+- [src/dom/each.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts)
+- [src/dom/region.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/region.ts) (shared anchored-region helpers)
+
+Both are anchored DOM region operators that take an explicit `parent`, insert a
+pair of comment anchors, and return a region cleanup:
+
+- `when(parent, condition, render, fallback?, options?)` runs a controlling
+  effect that tracks `condition`. It re-renders only when the boolean flips, and
+  the active branch lives in its own owner scope that is disposed on swap.
+- `each(parent, list, key, render, options?)` renders one owner scope per item
+  and reconciles with start/end synchronisation plus a keyed map for the middle
+  (no longest-increasing-subsequence pass): persistent keys keep their DOM
+  (moved as needed), new keys mount in list order, and removed keys dispose.
+- Branch and row scopes are parented to the owner captured when the operator
+  runs - not to the controlling effect - so they survive effect reruns and are
+  torn down when the surrounding scope disposes. `region.ts` builds them with
+  `getOwner()` + `runWithOwner()` + `root()`, registers node removal as an owner
+  cleanup, and untracks the render so it never subscribes the controlling effect.
+
+### Islands layer
+
+Relevant files:
+
+- [src/islands/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts)
+- [src/islands/types.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/types.ts)
+- [src/islands/runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts)
+- [src/islands/scan.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/scan.ts)
+- [src/islands/props.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/props.ts)
+- [src/islands/strategies.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/strategies.ts)
+- [src/internal/scheduler.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/scheduler.ts)
+
+#### Public surface
+
+[src/islands/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts) intentionally exposes only:
+
+- `createIslandRuntime`
+- public islands types
+
+That keeps the host contract simple and prevents leaking internal runtime details into the consumer API.
+
+#### Island types
+
+[src/islands/types.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/types.ts) defines:
+
+- activation strategies: `load`, `idle`, `visible`, `media`
+- `IslandInit`
+- flexible accepted module shapes
+- runtime options
+- runtime public methods
+
+Important detail:
+
+- the runtime accepts `init` exports, default function exports, and default objects with `init`
+
+That makes island modules flexible without making the runtime host-specific.
+
+#### `createIslandRuntime()`
+
+[src/islands/runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts) is the heart of the islands layer.
+
+Internally it keeps several maps and sets:
+
+- `hydrated`: elements that completed initialization
+- `active`: cleanup functions for hydrated islands
+- `pending`: in-flight hydration promises
+- `scheduled`: cancellation functions for deferred activations
+- `tokens`: monotonic guards to ignore stale async work
+
+Key internal functions:
+
+- `normalizeIslandInit()`: accepts multiple module shapes
+- `disposeElement()`: cancels scheduling, runs cleanup, clears bookkeeping
+- `hydrate()`: loads a module, runs `init()`, stores cleanup, guards against stale async results
+- `schedule()`: chooses the right activation strategy
+- `scan()`: finds island elements and schedules each one
+- `start()`: alias for `scan()`
+- `destroy()`: disposes all tracked islands
+
+#### Scanning and prop parsing
+
+- [src/islands/scan.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/scan.ts)
+- [src/islands/props.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/props.ts)
+
+`collectIslands()`:
+
+- checks the root itself
+- checks matching descendants
+- deduplicates with a `Set`
+
+`parseJsonAttribute()`:
+
+- reads a JSON attribute
+- returns a fallback if missing
+- returns a fallback if parsing fails
+
+That makes the runtime forgiving around malformed or missing `data-props`.
+
+#### Activation strategies
+
+[src/islands/strategies.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/strategies.ts) contains the deferred hydration policy:
+
+- `load`: microtask scheduling through [src/internal/scheduler.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/scheduler.ts)
+- `idle`: `requestIdleCallback` with a `setTimeout()` fallback
+- `visible`: `IntersectionObserver`
+- `media`: `matchMedia`
+
+This file is a good example of the package style:
+
+- keep the public API small
+- keep host behavior declarative through attributes and options
+- hide platform-specific branching inside internal helpers
+
+## 4. Runtime Capabilities at a Glance
+
+The runtime provides:
+
+- `signal()`, `memo()`, `effect()`, `batch()`, and `untrack()` backed by the core graph
+- `onCleanup()` and `runCleanups()`
+- `root()` as an owner-linked disposable cleanup boundary
+- `enhance()` as a disposable setup scope and `mount()` as an owned-root scope
+- `on()` returning listener cleanup and registering it with the current owner scope when present
+- reactive `text()`, `attr()`, `prop()`, `classList()`, and `style()` bindings for accessor values, with direct cleanup returns
+- anchored `when()` conditional regions and keyed `each()` list regions, with owner-scoped disposal
+- islands scanning, scheduling, hydration guards, explicit disposal, retry-after-failure, and the `onError` reporting path
+
+The library repository's `examples/` directory holds seven Vite examples - each with a real
+`index.html` plus entry modules, served by `npm run examples:dev` - plus two
+static no-bundler demos under `examples/no-bundler/` (`cdn-esm-sh`,
+`static-dropin`) that load the real built artifact over a tiny static server
+(`npm run examples:static`).
+
+## 5. Usage Patterns
+
+The consumer-facing usage patterns - enhancing existing HTML, mounting an owned
+container, the DOM bindings, conditionals and keyed lists, islands, and sharing
+state across entry points - live in the task-oriented guides rather than here,
+so they stay in one place:
+
+- [Getting Started](/docs/getting-started) - the enhance / mount / islands walkthrough
+- [DOM Guide](/docs/dom) - every binding plus the `when()` / `each()` operators
+- [Recipes](/docs/recipes) - counters, toggles, forms, delegated events, shared state
+- [API Reference](/docs/api) - the full signature list
+
+## 6. A Practical "How It Is Built" Call Flow
+
+Here is a useful way to read the codebase from top to bottom.
+
+### Enhancement call flow
+
+1. Consumer imports from [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts) or [src/dom/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/index.ts).
+2. `enhance(root, setup)` in [src/dom/enhance.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/enhance.ts) creates a root scope via [src/core/root.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/root.ts).
+3. `root()` uses [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts) to create an owner boundary.
+4. The `setup()` callback attaches listeners or writes DOM.
+5. Any `onCleanup()` calls made inside the scope register teardown work.
+6. Calling the returned cleanup first runs the setup cleanup, then disposes the root owner and its cleanups.
+
+This path is test-covered.
+
+### Island runtime call flow
+
+1. Consumer calls `createIslandRuntime()` from [src/islands/runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts).
+2. `start()` calls `scan()`.
+3. `scan()` uses [src/islands/scan.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/scan.ts) to collect matching elements.
+4. Each element goes through `schedule()`.
+5. `schedule()` delegates to [src/islands/strategies.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/strategies.ts).
+6. When the chosen strategy fires, `hydrate()` resolves the module.
+7. `normalizeIslandInit()` accepts a few export shapes.
+8. The island `init()` runs with the element and parsed props from [src/islands/props.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/props.ts).
+9. The returned cleanup is stored in `active`.
+10. `destroy()` or per-element disposal runs cleanup and clears runtime bookkeeping.
+
+## 7. Sharp Edges to Keep in Mind
+
+These are the most important limitations to keep in mind when building against
+the runtime:
+
+- islands background error handling reports through `onError` (defaulting to `console.error`); direct `hydrate()` calls reject to the caller instead
+- `each()` keys must be unique, and a row's `render` runs once per key; drive
+  per-row content with signals rather than expecting render to re-run on data
+  changes for the same key
+- update timing is synchronous: outside `batch()` every signal write flushes
+  its dependent effects before the next statement runs, while writes made
+  inside a running effect (or any tracked computation) are queued and
+  deduplicated until the outermost run completes. Event handlers are not
+  auto-batched - wrap multi-write handlers in `batch()`
+
+The safest way to use the runtime is:
+
+- use `enhance()` for setup/cleanup scoping
+- use `on()` for listener lifecycle; inside `enhance()` it is scope-owned automatically, outside a scope keep the returned cleanup
+- use `signal()`, `memo()`, and `effect()` for core reactive state and side effects
+- use DOM write helpers for targeted one-shot writes or live accessor bindings, and keep the returned cleanup when binding outside an owner scope
+- use `when()` and `each()` for conditional and keyed-list DOM regions
+- use islands for host-agnostic delayed activation
+
+## 8. Static-Site-Generator Integration
+
+Pairing `domjuggler` with a static site generator (Eleventy, Astro, Hugo,
+Jekyll, or any Markdown-plus-templates tool) is one of its most natural uses,
+but the integration story is deliberately host-level and generic - the runtime
+ships no generator-specific helpers. The consumer-facing guidance lives in the
+task docs rather than in this maintainer walkthrough:
+
+- the [README](https://github.com/domjuggler/domjuggler/blob/main/README.md) "Notes" and the [Architecture](/docs/architecture)
+  enhancement-first rule for where a region's markup comes from
+- [Choosing `enhance()` vs `mount()`: the SSR boundary](/docs/dom#choosing-enhance-vs-mount-the-ssr-boundary)
+- [Browser without a bundler](/docs/browser-without-bundler) for loading the
+  built artifact from a generator's assets tree (CDN, single-file drop-in, or
+  import map)
+
+## 9. Suggested Reading Order for the Repo
+
+If you are onboarding a teammate, this order works well:
+
+1. [README.md](https://github.com/domjuggler/domjuggler/blob/main/README.md)
+2. [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts)
+3. [src/core/cleanup.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/cleanup.ts)
+4. [src/core/root.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/root.ts)
+5. [src/dom/enhance.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/enhance.ts)
+6. [src/islands/runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts)
+7. [tests/browser/smoke.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/smoke.browser.test.ts)
+8. [src/internal/graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)
+9. [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)
+
+That order lets you understand:
+
+- the public intent
+- the cleanup model
+- the progressive-enhancement story
+- the islands runtime
+- the reactive core internals

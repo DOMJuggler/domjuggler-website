@@ -1,0 +1,208 @@
+@use "config" as *;
+
+.prose {
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1.75;
+
+  // Vertical rhythm -------------------------------------------------------
+  > * + * {
+    margin-top: 1.15rem;
+  }
+
+  h2,
+  h3,
+  h4 {
+    scroll-margin-top: calc(var(--header-h) + 1.25rem);
+    position: relative;
+  }
+
+  h2 {
+    margin-top: 3rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  h3 {
+    margin-top: 2.25rem;
+  }
+
+  h4 {
+    margin-top: 1.75rem;
+  }
+
+  // Auto heading anchors (added by toc.js) --------------------------------
+  .heading-anchor {
+    position: absolute;
+    left: -1.4rem;
+    width: 1.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-faint);
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease);
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  :is(h2, h3, h4):hover .heading-anchor,
+  .heading-anchor:focus-visible {
+    opacity: 1;
+  }
+
+  // Body links: ink + hairline underline (never hue) ----------------------
+  p a,
+  li a,
+  td a {
+    color: var(--color-text-strong);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border-strong);
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color var(--dur-fast) var(--ease);
+
+    &:hover {
+      text-decoration-color: var(--color-text-strong);
+    }
+  }
+
+  // Lists ------------------------------------------------------------------
+  ul,
+  ol {
+    padding-left: 1.4rem;
+
+    li + li {
+      margin-top: 0.4rem;
+    }
+
+    li > ul,
+    li > ol {
+      margin-top: 0.4rem;
+    }
+  }
+
+  ul {
+    list-style: none;
+
+    > li {
+      position: relative;
+
+      &::before {
+        content: "";
+        position: absolute;
+        left: -1.05rem;
+        top: 0.7em;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--color-text-faint);
+      }
+    }
+  }
+
+  ol {
+    list-style: decimal;
+
+    &::marker {
+      color: var(--color-text-faint);
+    }
+  }
+
+  // Inline code ------------------------------------------------------------
+  :not(pre) > code {
+    padding: 0.15em 0.4em;
+    border-radius: 5px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-strong);
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+
+  a code {
+    color: inherit;
+  }
+
+  // Blockquote -------------------------------------------------------------
+  blockquote {
+    padding: 0.25rem 0 0.25rem 1.1rem;
+    border-left: 3px solid var(--color-border-strong);
+    color: var(--color-text-muted);
+    font-style: italic;
+
+    p {
+      margin-top: 0.5rem;
+
+      &:first-child {
+        margin-top: 0;
+      }
+    }
+  }
+
+  // Tables -----------------------------------------------------------------
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+  }
+
+  thead th {
+    color: var(--color-text-strong);
+    font-weight: 600;
+    background: var(--color-surface);
+    border-bottom-color: var(--color-border-strong);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  // Inline code inside tight table cells may wrap.
+  td code {
+    white-space: normal;
+  }
+
+  img {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+  }
+
+  strong {
+    color: var(--color-text-strong);
+    font-weight: 650;
+  }
+
+  // "Last updated" meta line.
+  .doc-meta {
+    color: var(--color-text-faint);
+    font-size: 0.85rem;
+  }
+}
+
+
+@media (max-width: 640px) {
+  .prose :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

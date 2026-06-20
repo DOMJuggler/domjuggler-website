@@ -1,0 +1,61 @@
+@use "config" as *;
+
+// Generic centered container (landing, footer, marketing pages).
+.container {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.container--narrow {
+  max-width: 880px;
+}
+
+// ---- Documentation grid ----------------------------------------------------
+// Mobile-first: single column. The left sidebar is an off-canvas drawer.
+// >= lg : fixed left sidebar appears.
+// >= xl : right "On this page" column appears.
+
+.doc-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.doc-grid {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+.doc-main {
+  min-width: 0; // prevent overflow from long code lines
+  padding: 2rem var(--gutter) 4rem;
+
+  @include from($bp-md) {
+    padding: 2.5rem 2.5rem 5rem;
+  }
+}
+
+.doc-main__inner {
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+@include from($bp-lg) {
+  .doc-grid {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+}
+
+@include from($bp-xl) {
+  .doc-grid {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--toc-w);
+  }
+}

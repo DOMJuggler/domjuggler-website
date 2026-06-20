@@ -1,0 +1,95 @@
+// Base element styling + typography scale.
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+// Page main grows so the footer sits at the bottom on short pages.
+.page-main {
+  flex: 1 0 auto;
+}
+
+// Headings ------------------------------------------------------------------
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--color-text-strong);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.014em;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 1.5rem + 1.2vw, 2.125rem);
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 1.2rem;
+}
+
+h4 {
+  font-size: 1.0rem;
+}
+
+// Links ---------------------------------------------------------------------
+a {
+  color: var(--color-text-strong);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+// Code ----------------------------------------------------------------------
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.9375em;
+}
+
+// Focus ring (visible, both themes) -----------------------------------------
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+// Don't show ring on mouse click for elements that handle their own state.
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 2.5rem 0;
+}
+
+// Native form controls follow the theme.
+input,
+textarea {
+  background: transparent;
+}
+
+::placeholder {
+  color: var(--color-text-faint);
+  opacity: 1;
+}

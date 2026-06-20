@@ -1,0 +1,242 @@
+@use "config" as *;
+
+// ---- Mobile: off-canvas drawer (default) ----------------------------------
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: var(--z-drawer);
+  width: min(86vw, 320px);
+  background: var(--color-bg);
+  border-right: 1px solid var(--color-border);
+  transform: translateX(-100%);
+  transition: transform var(--dur-slow) var(--ease);
+  display: flex;
+  flex-direction: column;
+
+  &.is-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.sidebar__drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-h);
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+
+  @include from($bp-lg) {
+    display: none;
+  }
+}
+
+.sidebar__inner {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1rem 3rem;
+
+  // Slim, themed scrollbar.
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-drawer) - 1);
+  background: var(--color-backdrop);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur) var(--ease),
+    visibility var(--dur) var(--ease);
+
+  &.is-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @include from($bp-lg) {
+    display: none;
+  }
+}
+
+// ---- Desktop: static, sticky column inside the grid ------------------------
+@include from($bp-lg) {
+  .sidebar {
+    position: sticky;
+    top: var(--header-h);
+    height: calc(100vh - var(--header-h));
+    width: auto; // the grid column controls width
+    transform: none;
+    box-shadow: none;
+    border-right: 1px solid var(--color-border);
+    z-index: auto;
+  }
+}
+
+// ---- Nav groups ------------------------------------------------------------
+.nav-group {
+  & + & {
+    margin-top: 0.35rem;
+  }
+}
+
+.nav-group__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  color: var(--color-text-faint);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  user-select: none;
+
+  .nav-group__chevron {
+    width: 14px;
+    height: 14px;
+    transition: transform var(--dur) var(--ease);
+    opacity: 0.7;
+  }
+
+  &[aria-expanded="false"] .nav-group__chevron {
+    transform: rotate(-90deg);
+  }
+}
+
+// Collapsible panel: animate a single child (the <ul>) via grid-template-rows.
+.nav-group__panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur) var(--ease);
+}
+
+.nav-group__heading[aria-expanded="false"] + .nav-group__panel {
+  grid-template-rows: 0fr;
+}
+
+.nav-group__list {
+  list-style: none;
+  padding: 0 0 0.35rem;
+  margin: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// Harold's postsList renders <ul class="..."> inside; normalize either shape.
+.nav-link,
+.nav-group__list a {
+  position: relative;
+  display: block;
+  padding: 0.4rem 0.7rem;
+  margin-left: 0.3rem;
+  border-left: 1.5px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    color: var(--color-text-strong);
+    border-color: var(--color-border-strong);
+  }
+
+  &[aria-current="page"],
+  &.is-active {
+    color: var(--color-text-strong);
+    font-weight: 550;
+    border-left-color: var(--color-text-strong);
+  }
+}
+
+
+// ---- Mobile main menu used on non-doc pages -------------------------------
+.mobile-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: var(--z-drawer);
+  width: min(86vw, 320px);
+  background: var(--color-bg);
+  border-right: 1px solid var(--color-border);
+  transform: translateX(-100%);
+  transition: transform var(--dur-slow) var(--ease);
+  display: flex;
+  flex-direction: column;
+
+  &.is-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+
+  @include from($bp-lg) {
+    display: none;
+  }
+}
+
+.mobile-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-h);
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.mobile-menu__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.mobile-menu__inner a {
+  display: block;
+  padding: 0.72rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+
+  &:hover,
+  &[aria-current="page"] {
+    color: var(--color-text-strong);
+    background: var(--color-hover);
+  }
+}
+
+.mobile-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-drawer) - 1);
+  background: var(--color-backdrop);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur) var(--ease),
+    visibility var(--dur) var(--ease);
+
+  &.is-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @include from($bp-lg) {
+    display: none;
+  }
+}

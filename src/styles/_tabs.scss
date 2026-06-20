@@ -1,0 +1,75 @@
+.tabs {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.tabs__list {
+  min-width: 0;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tabs__tab {
+  flex-shrink: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    color: var(--color-text-strong);
+  }
+
+  &[aria-selected="true"] {
+    color: var(--color-text-strong);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.tabs__panel {
+  min-width: 0;
+  max-width: 100%;
+
+  // pre inside a tab panel sheds its own border/radius - the .tabs frame owns it.
+  pre {
+    border: none;
+    border-radius: 0;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// A captioned HTML + JS pair (used in tab panels and example "View source").
+.code-pair__label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  color: var(--color-text-faint);
+  padding: 0.65rem 1rem 0.35rem;
+  background: var(--color-surface);
+}
+
+:where(.code-block, pre, summary) + .code-pair__label {
+  border-top: 1px solid var(--color-border);
+}

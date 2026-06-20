@@ -1,0 +1,61 @@
+@use "config" as *;
+
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.site-footer__inner {
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: 2.5rem var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  @include from($bp-md) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.site-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+
+  img {
+    width: 22px;
+    height: 22px;
+    opacity: 0.8;
+  }
+
+  strong {
+    color: var(--color-text-strong);
+    font-weight: 600;
+  }
+}
+
+.site-footer__note {
+  color: var(--color-text-faint);
+  font-size: 0.8rem;
+}
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+
+  a {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    transition: color var(--dur-fast) var(--ease);
+
+    &:hover {
+      color: var(--color-text-strong);
+    }
+  }
+}

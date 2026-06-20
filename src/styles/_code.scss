@@ -1,0 +1,182 @@
+@use "config" as *;
+
+// ---- Code block container (pre wrapped by code-copy.js in .code-block) -----
+pre,
+.prose pre,
+.code-block pre,
+pre.hljs-pre {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+
+  code {
+    display: block;
+    white-space: pre;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-text);
+    font-size: inherit;
+  }
+}
+
+.prose pre {
+  margin-top: 1.15rem;
+}
+
+.code-block {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+
+  &:hover .copy-button,
+  .copy-button:focus-visible {
+    opacity: 1;
+  }
+}
+
+.copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 30px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 550;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    color: var(--color-text-strong);
+    border-color: var(--color-border-strong);
+  }
+
+  &.is-copied {
+    color: var(--color-text-strong);
+    border-color: var(--color-text-strong);
+  }
+}
+
+// Keep the copy button reachable on touch (no hover).
+@media (hover: none) {
+  .copy-button {
+    opacity: 1;
+  }
+}
+
+// ---- Monochrome syntax theme (highlight.js) --------------------------------
+// On-brand: weight + gray levels rather than hue. Flips with [data-theme].
+:root {
+  --hl-emph: var(--color-text-strong); // keywords, types, tags, titles
+  --hl-mute: #6b6b6b; // strings, attrs, numbers
+  --hl-faint: #9a9a9a; // comments, meta
+}
+
+[data-theme="dark"] {
+  --hl-emph: var(--color-text-strong);
+  --hl-mute: #a7a7a7;
+  --hl-faint: #6a6a6a;
+}
+
+.hljs {
+  color: var(--color-text);
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--hl-faint);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-type,
+.hljs-name,
+.hljs-tag,
+.hljs-built_in,
+.hljs-doctag,
+.hljs-section {
+  color: var(--hl-emph);
+  font-weight: 600;
+}
+
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: var(--color-text-strong);
+  font-weight: 600;
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-attribute,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-regexp,
+.hljs-number,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-params,
+.hljs-link {
+  color: var(--hl-mute);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}
+
+.hljs-deletion {
+  color: var(--hl-mute);
+}
+
+
+@media (max-width: 640px) {
+  pre,
+  .prose pre,
+  .code-block pre,
+  pre.hljs-pre {
+    padding: 0.85rem 0.9rem;
+    font-size: 0.78rem;
+  }
+}

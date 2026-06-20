@@ -1,0 +1,23 @@
+{{#if prev}}
+<nav class="prev-next" aria-label="Pagination">
+  <a class="prev-next__link prev-next__link--prev" href="{{prev}}">
+    <span class="prev-next__label">Previous</span>
+    <span class="prev-next__title">{{prevTitle}}</span>
+  </a>
+  {{#if next}}
+  <a class="prev-next__link prev-next__link--next" href="{{next}}">
+    <span class="prev-next__label">Next</span>
+    <span class="prev-next__title">{{nextTitle}}</span>
+  </a>
+  {{/if}}
+</nav>
+{{else}}
+{{#if next}}
+<nav class="prev-next" aria-label="Pagination">
+  <a class="prev-next__link prev-next__link--next" href="{{next}}">
+    <span class="prev-next__label">Next</span>
+    <span class="prev-next__title">{{nextTitle}}</span>
+  </a>
+</nav>
+{{/if}}
+{{/if}}

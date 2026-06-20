@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-hrld-root="{{hostDirName}}">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+
+  <title>{{#if title}}{{title}} · domjuggler{{else}}domjuggler - Fine-grained reactivity for the browser{{/if}}</title>
+  <meta name="description" content="{{#if description}}{{description}}{{else}}A tiny, fine-grained reactive library for enhancing server-rendered HTML. No bundler, no framework - just the DOM.{{/if}}" />
+  {{#if ogUrl}}<link rel="canonical" href="{{ogUrl}}" />{{/if}}
+
+  <!-- Favicons / PWA -->
+  <link rel="icon" href="/assets/images/favicon.png" sizes="32x32" type="image/png" />
+  <link rel="icon" href="/assets/images/favicon-16.png" sizes="16x16" type="image/png" />
+  <link rel="apple-touch-icon" href="/assets/images/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+
+  <!-- Social cards -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="domjuggler" />
+  <meta property="og:title" content="{{#if ogTitle}}{{ogTitle}}{{else}}domjuggler{{/if}}" />
+  <meta property="og:description" content="{{#if ogDescription}}{{ogDescription}}{{else}}Fine-grained reactivity for the browser. No bundler, no framework - just the DOM.{{/if}}" />
+  <meta property="og:image" content="https://domjuggler.com/assets/images/og-image.png" />
+  {{#if ogUrl}}<meta property="og:url" content="{{ogUrl}}" />{{/if}}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{{#if ogTitle}}{{ogTitle}}{{else}}domjuggler{{/if}}" />
+  <meta name="twitter:description" content="{{#if ogDescription}}{{ogDescription}}{{else}}Fine-grained reactivity for the browser.{{/if}}" />
+  <meta name="twitter:image" content="https://domjuggler.com/assets/images/og-image.png" />
+
+  <meta name="generator" content="haroldjs.com" />
+
+  <!-- Pre-paint theme: set data-theme before any CSS paints (no FOUC). -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        var d = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t === "light" || t === "dark" ? t : d);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <!-- One domjuggler instance per page: bare + subpaths resolve to one vendored
+       file. Root-absolute URLs so the map is valid at every page depth. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "domjuggler": "/assets/js/domjuggler.js",
+      "domjuggler/core": "/assets/js/domjuggler.js",
+      "domjuggler/dom": "/assets/js/domjuggler.js",
+      "domjuggler/islands": "/assets/js/domjuggler.js"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  {{> header docsPage=docsPage}}

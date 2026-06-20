@@ -1,0 +1,13 @@
+{
+  "name": "domjuggler-website",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Documentation website for domjuggler — built with domjuggler.",
+  "scripts": {
+    "build": "harold-scripts build",
+    "start": "harold-scripts start"
+  },
+  "devDependencies": {
+    "harold-scripts": "1.4.2"
+  }
+}

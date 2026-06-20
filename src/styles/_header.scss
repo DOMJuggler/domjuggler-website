@@ -1,0 +1,160 @@
+@use "config" as *;
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  height: var(--header-h);
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header__inner {
+  height: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+// ---- Brand -----------------------------------------------------------------
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 650;
+  font-size: 1.0625rem;
+  letter-spacing: -0.03em;
+  color: var(--color-text-strong);
+  flex-shrink: 0;
+
+  &:hover .brand__mark {
+    transform: rotate(-6deg) scale(1.04);
+  }
+}
+
+.brand__mark {
+  width: 28px;
+  height: 28px;
+  transition: transform var(--dur) var(--ease);
+
+  // Two-color logo: show the right mark per theme (no filter hacks).
+  &--light {
+    display: block;
+  }
+  &--dark {
+    display: none;
+  }
+
+  [data-theme="dark"] & {
+    &--light {
+      display: none;
+    }
+    &--dark {
+      display: block;
+    }
+  }
+}
+
+// ---- Primary nav (desktop) -------------------------------------------------
+.site-nav {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+
+  @include from($bp-md) {
+    display: flex;
+  }
+}
+
+.site-nav__link {
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  transition:
+    color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  &:hover {
+    color: var(--color-text-strong);
+    background: var(--color-hover);
+  }
+
+  &[aria-current="page"] {
+    color: var(--color-text-strong);
+  }
+}
+
+// ---- Right-side actions ----------------------------------------------------
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+// Search trigger with the ⌘K hint.
+.search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 36px;
+  padding: 0 0.6rem 0 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  font-size: 0.875rem;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    border-color: var(--color-border-strong);
+    color: var(--color-text-muted);
+  }
+
+  &__label {
+    display: none;
+
+    @include from($bp-sm) {
+      display: inline;
+    }
+  }
+
+  &__keys {
+    display: none;
+
+    @include from($bp-sm) {
+      display: inline-flex;
+      gap: 2px;
+    }
+  }
+}
+
+// Compact icon-only search on very small screens handled by .icon-button.
+.theme-toggle {
+  // The three theme icons; JS shows exactly one via [data-theme-icon].
+  [data-theme-icon] {
+    display: none;
+  }
+}
+
+// Hamburger only below lg (where the sidebar is a drawer).
+.menu-toggle {
+  @include from($bp-lg) {
+    display: none;
+  }
+}

@@ -1,0 +1,287 @@
+{{> head
+  title=""
+  description="domjuggler is a tiny, fine-grained reactive library for enhancing server-rendered HTML. No bundler, no framework - just signals, effects, and the DOM."
+  ogTitle="domjuggler - Fine-grained reactivity for the browser"
+  ogDescription="A tiny reactive core that enhances server-rendered HTML. No bundler, no virtual DOM, no framework lock-in."
+  ogUrl="https://domjuggler.com"
+}}
+
+<main id="main-content" class="page-main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <span class="hero__badge">
+        <img class="brand__mark brand__mark--light" src="/assets/images/logo-light.png" alt="" width="18" height="18" />
+        <img class="brand__mark brand__mark--dark" src="/assets/images/logo-dark.png" alt="" width="18" height="18" />
+        <span class="hero__badge-text">Built with <a href="/docs"><strong>domjuggler</strong></a>, <a href="https://haroldjs.com" target="_blank" rel="noopener noreferrer">Harold</a>, and <a href="https://uipotion.com" target="_blank" rel="noopener noreferrer">UI Potion</a></span>
+      </span>
+      <h1 class="hero__title">Fine-grained reactivity, right on the DOM</h1>
+      <p class="hero__subtitle">
+        A tiny reactive core for the DOM: <em>enhance</em> the HTML you already
+        render, or <em>mount</em> the widgets your client owns. No bundler, no
+        virtual DOM, no framework lock-in - just signals, effects, and real elements.
+      </p>
+      <div class="hero__actions">
+        <a class="button button--primary" href="/docs/getting-started">
+          Get started
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="button button--secondary" href="https://github.com/domjuggler/domjuggler" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5Z"/></svg>
+          Star on GitHub
+        </a>
+      </div>
+      <div class="hero__install">
+        <span class="hero__install-prompt" aria-hidden="true">$</span>
+        <span>npm install domjuggler</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENHANCE / MOUNT -->
+  <section class="section section--tight">
+    <div class="container container--narrow">
+      <div class="section__head">
+        <span class="section__eyebrow">Enhance or mount</span>
+        <h2 class="section__title">Enhance what's there - mount what isn't</h2>
+        <p class="section__lead">
+          Point domjuggler at server-rendered markup and it <strong>enhances</strong>
+          what's already on the page - keep your SEO, ship less JS, and never fight a
+          hydration mismatch. Need the client to own a region instead?
+          <strong>mount()</strong> renders it from scratch. Same primitives drive
+          progressive enhancement, standalone widgets, and full SPAs - you pick the
+          boundary.
+        </p>
+      </div>
+
+      <div class="tabs" data-js-tabs>
+        <div class="tabs__list" role="tablist" aria-label="enhance or mount">
+          <button class="tabs__tab" role="tab" id="tab-enhance" aria-controls="panel-enhance" aria-selected="true">enhance - existing HTML</button>
+          <button class="tabs__tab" role="tab" id="tab-mount" aria-controls="panel-mount" aria-selected="false" tabindex="-1">mount - client-owned</button>
+        </div>
+
+        <div class="tabs__panel" role="tabpanel" id="panel-enhance" aria-labelledby="tab-enhance">
+          <p class="code-pair__label">HTML - rendered by your server, SSG, or template</p>
+          <pre><code class="language-html">&lt;div data-counter&gt;
+  &lt;output data-count&gt;0&lt;/output&gt;
+  &lt;button data-inc&gt;+1&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+          <p class="code-pair__label">JS - domjuggler binds and returns cleanup</p>
+          <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+
+const cleanup = enhance(document.querySelector("[data-counter]"), (scope) =&gt; {
+  const [count, setCount] = signal(0);
+
+  text(scope.querySelector("[data-count]"), () =&gt; count());
+  on(scope.querySelector("[data-inc]"), "click",
+    () =&gt; setCount((n) =&gt; n + 1));
+});
+
+// Before removing or replacing the counter:
+// cleanup();</code></pre>
+        </div>
+
+        <div class="tabs__panel" role="tabpanel" id="panel-mount" aria-labelledby="tab-mount" hidden>
+          <p class="code-pair__label">HTML - an empty container the client owns</p>
+          <pre><code class="language-html">&lt;div data-counter&gt;&lt;/div&gt;</code></pre>
+          <p class="code-pair__label">JS - domjuggler renders and returns cleanup</p>
+          <pre><code class="language-js">import { mount, signal, text, on } from "domjuggler";
+
+const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
+  const [count, setCount] = signal(0);
+
+  const output = document.createElement("output");
+  text(output, () =&gt; count());
+
+  const button = document.createElement("button");
+  button.textContent = "+1";
+  on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
+
+  scope.append(output, button);
+});
+
+// Before removing or replacing the mounted region:
+// cleanup();</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section">
+    <div class="container">
+      <div class="section__head">
+        <span class="section__eyebrow">Why domjuggler</span>
+        <h2 class="section__title">A small surface with serious range</h2>
+        <p class="section__lead">Everything you need to make static HTML interactive - and nothing you don't.</p>
+      </div>
+      <div class="features">
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></span>
+          <h3 class="feature-card__title">Fine-grained signals</h3>
+          <p class="feature-card__text">Pull-based <code>signal</code> / <code>memo</code> / <code>effect</code> graph updates exactly the nodes that changed - no diffing, no re-renders.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/></svg></span>
+          <h3 class="feature-card__title">Enhance or mount</h3>
+          <p class="feature-card__text">Wire up existing markup with <code>enhance()</code>, or own a container outright with <code>mount()</code>. You pick the boundary.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h6M16 12h6M12 2v6M12 16v6"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <h3 class="feature-card__title">Islands, on demand</h3>
+          <p class="feature-card__text">Hydrate interactive regions on <code>visible</code>, <code>idle</code>, or <code>media</code> - ship interactivity only where and when it's needed.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>
+          <h3 class="feature-card__title">No bundler required</h3>
+          <p class="feature-card__text">Ships as one standalone ES module. Drop it in with an import map and write plain modules - exactly how this site does it.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <h3 class="feature-card__title">Automatic cleanup</h3>
+          <p class="feature-card__text">Every effect, listener, and observer is owned by a scope and torn down with it. Leak-free by construction.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+          <h3 class="feature-card__title">Tiny &amp; fast</h3>
+          <p class="feature-card__text">~5&nbsp;KB gzipped, zero dependencies. The whole reactive core fits in your head.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE DEMO (island) -->
+  <section class="section section--tight">
+    <div class="container container--narrow">
+      <div class="section__head">
+        <span class="section__eyebrow">Live, on this page</span>
+        <h2 class="section__title">Not a screenshot - a real island</h2>
+        <p class="section__lead">
+          The counter below is a domjuggler island that hydrates when it scrolls
+          into view. It enhances the server-rendered markup you see - no JavaScript,
+          no interactivity, but the content is still there.
+        </p>
+      </div>
+
+      <section class="demo" data-island="counter" data-client="visible" data-props='{"start":0}'>
+        <div class="demo__head">
+          <div>
+            <h3 class="demo__title">Counter</h3>
+            <p class="demo__desc"><code>signal</code> + <code>effect</code> + <code>on</code></p>
+          </div>
+          <span class="demo__badge">Hydrates when visible</span>
+        </div>
+        <div class="demo__stage">
+          <div class="widget-count" data-js-count>0</div>
+          <div class="widget-row">
+            <button type="button" class="button button--secondary button--sm" data-js-dec>− Decrement</button>
+            <button type="button" class="button button--primary button--sm" data-js-inc>+ Increment</button>
+            <button type="button" class="button button--secondary button--sm" data-js-reset>Reset</button>
+          </div>
+          <span class="demo__pending">waiting to hydrate…</span>
+        </div>
+      </section>
+
+      <p style="margin-top:1.5rem">
+        <a href="/examples">Browse all the live examples →</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- QUICK START -->
+  <section class="section">
+    <div class="container container--narrow">
+      <div class="section__head">
+        <span class="section__eyebrow">Quick start</span>
+        <h2 class="section__title">Choose the path that matches your page</h2>
+      </div>
+
+      <div class="quickstart">
+        <article class="quickstart__item">
+          <h3 class="quickstart__title">SSG / static site, no bundler</h3>
+          <p class="quickstart__text">Copy the standalone build into your static output. The HTML maps the package name and loads <code>/assets/js/counter.js</code>; the next block is that module.</p>
+          <p class="quickstart__code-label">index.html</p>
+          <pre><code class="language-html">&lt;div data-counter&gt;
+  &lt;output data-count&gt;0&lt;/output&gt;
+  &lt;button data-inc&gt;+1&lt;/button&gt;
+&lt;/div&gt;
+
+&lt;script type="importmap"&gt;
+{
+  "imports": {
+    "domjuggler": "/assets/js/domjuggler.js"
+  }
+}
+&lt;/script&gt;
+&lt;script type="module" src="/assets/js/counter.js"&gt;&lt;/script&gt;</code></pre>
+          <p class="quickstart__code-label">/assets/js/counter.js</p>
+          <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+
+const cleanup = enhance(document.querySelector("[data-counter]"), (scope) =&gt; {
+  const [count, setCount] = signal(0);
+
+  text(scope.querySelector("[data-count]"), () =&gt; count());
+  on(scope.querySelector("[data-inc]"), "click", () =&gt; {
+    setCount((n) =&gt; n + 1);
+  });
+});
+
+// Before removing or replacing the counter:
+// cleanup();</code></pre>
+        </article>
+
+        <article class="quickstart__item">
+          <h3 class="quickstart__title">Bundled app / SPA</h3>
+          <p class="quickstart__text">Install from npm and let your bundler resolve imports. Then import domjuggler from your app entry and use <code>mount()</code> when the client owns the container.</p>
+          <p class="quickstart__code-label">Install</p>
+          <div class="tabs" data-js-tabs>
+            <div class="tabs__list" role="tablist" aria-label="Install command">
+              <button class="tabs__tab" role="tab" id="tab-npm" aria-controls="panel-npm" aria-selected="true">npm</button>
+              <button class="tabs__tab" role="tab" id="tab-pnpm" aria-controls="panel-pnpm" aria-selected="false" tabindex="-1">pnpm</button>
+              <button class="tabs__tab" role="tab" id="tab-yarn" aria-controls="panel-yarn" aria-selected="false" tabindex="-1">yarn</button>
+            </div>
+            <div class="tabs__panel" role="tabpanel" id="panel-npm" aria-labelledby="tab-npm"><pre><code class="language-bash">npm install domjuggler</code></pre></div>
+            <div class="tabs__panel" role="tabpanel" id="panel-pnpm" aria-labelledby="tab-pnpm" hidden><pre><code class="language-bash">pnpm add domjuggler</code></pre></div>
+            <div class="tabs__panel" role="tabpanel" id="panel-yarn" aria-labelledby="tab-yarn" hidden><pre><code class="language-bash">yarn add domjuggler</code></pre></div>
+          </div>
+          <p class="quickstart__code-label">src/main.js</p>
+          <pre><code class="language-js">import { mount, signal, text, on } from "domjuggler";
+
+const cleanup = mount(document.querySelector("#app"), (root) =&gt; {
+  const [count, setCount] = signal(0);
+  const output = document.createElement("output");
+  const button = document.createElement("button");
+
+  button.type = "button";
+  button.textContent = "+1";
+  text(output, () =&gt; count());
+  on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
+
+  root.append(output, button);
+});
+
+// Before removing or replacing the app root:
+// cleanup();</code></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section section--tight">
+    <div class="container container--narrow">
+      <div class="cta">
+        <h2 class="cta__title">Build it with the DOM you already have</h2>
+        <p class="cta__text">Start with the guides, skim the API, or poke at the live examples. It's a small library - you'll be productive fast.</p>
+        <div class="cta__actions">
+          <a class="button button--primary" href="/docs">Read the docs</a>
+          <a class="button button--secondary" href="/examples">See examples</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+{{> footer}}

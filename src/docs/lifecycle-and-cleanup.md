@@ -1,0 +1,367 @@
+---
+layout: "docs"
+title: "Lifecycle & cleanup"
+publicationDate: "2026-06-10"
+tags:
+  - Concepts
+excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
+ogTitle: "domjuggler - Lifecycle & cleanup"
+ogDescription: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
+ogUrl: "https://domjuggler.com/docs/lifecycle-and-cleanup"
+prev: "/docs/dom"
+prevTitle: "DOM guide"
+next: "/docs/islands"
+nextTitle: "Islands"
+---
+This guide explains how to use `domjuggler` without leaving reactive effects,
+event listeners, timers, or island instances alive after their DOM is gone.
+
+Read this after [Getting Started](/docs/getting-started) and before building
+larger widgets.
+
+## Golden Rules
+
+1. If you call `enhance()`, `mount()`, `root()`, `effect()`, a DOM binding,
+   `on()`, `when()`, or `each()` outside an existing owner scope, keep the
+   cleanup it returns.
+2. If DOM can be removed or replaced later, keep and call the cleanup returned
+   by `enhance()` or `mount()` before removing that DOM.
+3. Inside `enhance()`, `mount()`, or `root()`, DOM bindings and `on()` are
+   owned automatically.
+4. For timers, observers, subscriptions, sockets, or anything else the library
+   did not create, register cleanup with `onCleanup()`.
+5. Cleanups are safe to call more than once.
+6. Cleanup stops future work. It does not restore previous DOM.
+
+## Who Owns Cleanup?
+
+| Work | Inside `enhance()` / `mount()` / `root()` | Outside an owner scope |
+| --- | --- | --- |
+| `text(node, accessor)` | scope owns it | keep returned cleanup |
+| `attr(node, name, accessor)` | scope owns it | keep returned cleanup |
+| `prop(node, name, accessor)` | scope owns it | keep returned cleanup |
+| `classList(node, accessor)` | scope owns it | keep returned cleanup |
+| `style(node, accessor)` | scope owns it | keep returned cleanup |
+| `on(node, type, handler)` | scope owns it | keep returned cleanup |
+| `effect(fn)` | scope owns it | keep returned cleanup |
+| `when(parent, condition, render)` | scope owns it | keep returned cleanup |
+| `each(parent, list, key, render)` | scope owns it | keep returned cleanup |
+| `setInterval`, observers, external subscriptions | use `onCleanup()` | clean up yourself |
+| island `init()` | return cleanup from `init()` | runtime calls returned cleanup |
+
+Static DOM writes such as `text(label, "Ready")` return a no-op cleanup.
+You can ignore it.
+
+## Enhance Existing HTML
+
+Use `enhance()` when the HTML already exists and should stay visible.
+
+```js
+import { signal } from "domjuggler/core";
+import { attr, classList, enhance, on, prop, style, text } from "domjuggler/dom";
+
+const [open, setOpen] = signal(false);
+const [saving] = signal(false);
+
+// #demo is the existing element you pass in; root is that same element.
+const cleanup = enhance(document.querySelector("#demo"), (root) => {
+  const button = root.querySelector("button"); // <button>
+  const panel = root.querySelector(".panel"); // .panel element
+
+  text(button, () => (open() ? "Close" : "Open"));
+  attr(button, "aria-expanded", () => (open() ? "true" : "false"));
+  prop(button, "disabled", saving);
+  classList(panel, () => ({ "is-open": open() }));
+  style(panel, () => ({ "--opacity": open() ? 1 : 0 }));
+
+  on(button, "click", () => setOpen((value) => !value));
+});
+
+// Later, before removing or replacing #demo:
+cleanup();
+```
+
+Inside the `enhance()` callback, the bindings and listener are registered with
+the enhancement scope. You do not need to return each cleanup manually.
+
+## Mount Owned DOM
+
+Use `mount()` when JavaScript owns the container contents.
+
+```js
+import { signal } from "domjuggler/core";
+import { mount, on, text } from "domjuggler/dom";
+
+const [count, setCount] = signal(0);
+
+const cleanup = mount(document.querySelector("#app"), (root) => {
+  const button = document.createElement("button");
+  const label = document.createElement("span");
+
+  button.append("Count: ", label);
+  root.append(button);
+
+  text(label, count);
+  on(button, "click", () => setCount((n) => n + 1));
+});
+
+// Later, before removing or replacing #app:
+cleanup();
+```
+
+`mount()` clears existing children before setup. If setup throws, `mount()` does
+not restore those children.
+
+## Standalone Bindings
+
+When a binding is created outside `enhance()`, `mount()`, or `root()`, keep its
+cleanup.
+
+Given existing `label` and `button` nodes (and a `count` signal plus an
+`increment` handler):
+
+```js
+const stopText = text(label, count); // (node, value)
+const stopClick = on(button, "click", increment);
+
+// Later:
+stopText();
+stopClick();
+```
+
+This is useful for small scripts, tests, or integration code that already has
+its own lifecycle.
+
+## Conditional and List Regions
+
+`when()` and `each()` own a slice of the DOM between comment anchors, and each
+active branch or list row runs inside its own owner scope.
+
+- swapping a `when()` branch disposes the previous branch's effects, cleanups,
+  and DOM before the next branch renders
+- removing an `each()` item disposes that row's scope; cleanup registered inside
+  a row (timers, `onCleanup()`, listeners) runs when that row is removed, not
+  only when the whole list is disposed
+- inside `enhance()`, `mount()`, or `root()`, the whole region - anchors,
+  controlling effect, and any active branch or rows - is torn down when the
+  surrounding scope disposes, so you do not need to call the region cleanup
+- outside a scope, keep the cleanup returned by `when()` / `each()` and call it
+  before removing the parent
+- teardown is best-effort: if a branch or row cleanup throws, the remaining
+  scopes are still disposed and the anchors are still removed, and the first
+  error is rethrown afterward
+
+```html
+<ul data-todos></ul>
+```
+
+```js
+import { signal } from "domjuggler/core";
+import { each, enhance, text } from "domjuggler/dom";
+
+const list = document.querySelector("[data-todos]"); // the <ul> you pass in
+const [items] = signal([{ id: 1, label: "First" }]);
+
+const cleanup = enhance(list, (scope) => {
+  each(
+    scope, // parent the rows are written into
+    items, // the list (signal)
+    (item) => item.id, // key
+    (item) => {
+      const li = document.createElement("li"); // row node returned to each()
+      text(li, item.label); // rendered once per key
+      return li;
+    },
+  );
+});
+
+// Later, before removing the list:
+cleanup();
+```
+
+## Many Event Targets
+
+For many similar elements, prefer event delegation. One listener is easier to
+clean up than one listener per button.
+
+```js
+const cleanup = enhance(document.querySelector("#toolbar"), (root) => {
+  on(root, "click", (event) => {
+    const button = event.target.closest("button[data-action]");
+
+    if (!button || !root.contains(button)) {
+      return;
+    }
+
+    runAction(button.dataset.action);
+  });
+});
+
+// Later:
+cleanup();
+```
+
+The delegated listener is owned by the `enhance()` scope.
+
+## Manual Resources
+
+Use `onCleanup()` for work that `domjuggler` did not create.
+
+```js
+import { onCleanup } from "domjuggler/core";
+import { enhance } from "domjuggler/dom";
+
+// root is whatever element you pass in (e.g. document.querySelector("#widget")).
+enhance(root, () => {
+  const intervalId = setInterval(tick, 1000);
+
+  onCleanup(() => {
+    clearInterval(intervalId);
+  });
+});
+```
+
+This same pattern applies to observers, subscriptions, sockets, and third-party
+widgets.
+
+## Root Without DOM
+
+Use `root()` when you need a lifecycle boundary outside DOM helpers.
+
+```js
+import { effect, onCleanup, root, signal } from "domjuggler/core";
+
+const [count] = signal(0);
+
+const cleanup = root((dispose) => {
+  effect(() => {
+    console.log(count());
+  });
+
+  const intervalId = setInterval(tick, 1000);
+  onCleanup(() => clearInterval(intervalId));
+
+  return dispose;
+});
+
+// Later:
+cleanup();
+```
+
+## Islands
+
+The island runtime owns cleanup returned by each island module.
+
+```js
+import { createIslandRuntime } from "domjuggler/islands";
+
+const runtime = createIslandRuntime({
+  resolve: (name) => {
+    // data-island is markup input - validate it before it becomes an import.
+    if (!/^[a-z0-9-]+$/.test(name)) {
+      throw new Error(`Invalid island name: ${name}`);
+    }
+    return import(`/islands/${name}.js`);
+  },
+});
+
+const cleanup = runtime.start(document);
+
+// Later, dispose islands discovered by this start() call:
+cleanup();
+
+// Or dispose everything tracked by this runtime:
+runtime.destroy();
+```
+
+Island modules should return cleanup from `mount()` or `enhance()`.
+
+```js
+import { signal } from "domjuggler/core";
+import { mount, on, text } from "domjuggler/dom";
+
+export function init(el, props) {
+  const [count, setCount] = signal(props.start ?? 0);
+
+  return mount(el, (root) => {
+    const button = document.createElement("button");
+    const label = document.createElement("span");
+
+    button.append("Count: ", label);
+    root.append(button);
+
+    text(label, count);
+    on(button, "click", () => setCount((n) => n + 1));
+  });
+}
+```
+
+## Common Leak Patterns
+
+### Removing DOM Without Cleanup
+
+```js
+const cleanup = enhance(root, setup);
+
+root.remove(); // Bad if cleanup was not called first.
+```
+
+Do this instead:
+
+```js
+cleanup();
+root.remove();
+```
+
+### Ignoring Standalone Dynamic Cleanup
+
+```js
+text(label, count); // Bad outside a scope if label can disappear.
+```
+
+Do this instead:
+
+```js
+const stop = text(label, count);
+stop();
+```
+
+### Creating Timers Without `onCleanup()`
+
+```js
+enhance(root, () => {
+  setInterval(tick, 1000); // Bad.
+});
+```
+
+Do this instead:
+
+```js
+enhance(root, () => {
+  const intervalId = setInterval(tick, 1000);
+  onCleanup(() => clearInterval(intervalId));
+});
+```
+
+## A Throwing Accessor Disposes Its Binding
+
+A reactive binding runs inside an effect, and an effect whose body throws is
+disposed - it does not run again, so the binding stops updating permanently even
+after the data recovers. That is a teardown you did not ask for. Guard inside the
+accessor (`() => data()?.name ?? ""`) so it never throws. See
+[Effects that throw are disposed](/docs/core) in the Core guide for the full
+explanation.
+
+## Cleanup Checklist
+
+Before removing or replacing DOM, ask:
+
+- Did this DOM come from `enhance()`? Call its cleanup.
+- Did this DOM come from `mount()`? Call its cleanup.
+- Did I create bindings outside a scope? Call their cleanups.
+- Did I attach listeners outside a scope? Call their cleanups.
+- Did I create a `when()` or `each()` region outside a scope? Call its cleanup.
+- Did I create timers, observers, sockets, or third-party widgets? Register or
+  call their cleanup.
+- Did an island runtime discover this DOM? Call the scan/start cleanup or
+  `runtime.destroy()`.

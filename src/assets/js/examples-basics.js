@@ -1,29 +1,32 @@
-// Small live examples used on /examples before the island demos.
-import { enhance, mount, signal, text, on, onCleanup } from "domjuggler";
+// Live examples used on /examples, before the island demos. Each function wires
+// one small widget the same way you would from your own page module.
+import { enhance, mount, root, signal, text, on, onCleanup } from "domjuggler";
 
+// 1) enhance(): bind behaviour to HTML that already exists.
 function initEnhanceCounter() {
-  const root = document.querySelector("[data-example-enhance-counter]");
-  if (!root) return;
+  const el = document.querySelector("[data-example-enhance-counter]");
+  if (!el) return;
 
-  const cleanup = enhance(root, (scope) => {
+  // enhance() owns every binding and listener created inside it, so there is
+  // nothing to clean up by hand while the element stays on the page.
+  enhance(el, (scope) => {
     const output = scope.querySelector("[data-example-count]");
     const increment = scope.querySelector("[data-example-inc]");
     const reset = scope.querySelector("[data-example-reset]");
     const [count, setCount] = signal(0);
 
     if (output) text(output, () => String(count()));
-    if (increment) on(increment, "click", () => setCount((value) => value + 1));
+    if (increment) on(increment, "click", () => setCount((n) => n + 1));
     if (reset) on(reset, "click", () => setCount(0));
   });
-
-  onCleanup(cleanup);
 }
 
+// 2) mount(): JavaScript owns and builds the container's contents.
 function initMountCounter() {
   const host = document.querySelector("[data-example-mount-app]");
   if (!host) return;
 
-  const cleanup = mount(host, (root) => {
+  mount(host, (scope) => {
     const [count, setCount] = signal(0);
     const output = document.createElement("output");
     const row = document.createElement("div");
@@ -40,38 +43,27 @@ function initMountCounter() {
     reset.textContent = "Reset";
 
     text(output, () => String(count()));
-    on(increment, "click", () => setCount((value) => value + 1));
+    on(increment, "click", () => setCount((n) => n + 1));
     on(reset, "click", () => setCount(0));
 
     row.append(increment, reset);
-    root.append(output, row);
+    scope.append(output, row);
   });
-
-  onCleanup(cleanup);
 }
 
+// 3) root(): a lifecycle boundary for reactive work that ISN'T inside
+//    enhance()/mount() - here a ticking signal, a binding, and a timer.
 function initClock() {
-  const root = document.querySelector("[data-example-clock]");
-  if (!root) return;
+  const output = document.querySelector("[data-example-time]");
+  if (!output) return;
 
-  const cleanup = enhance(root, (scope) => {
-    const output = scope.querySelector("[data-example-time]");
+  root(() => {
     const [now, setNow] = signal(new Date());
+    text(output, () => now().toLocaleTimeString()); // owned by root()
 
-    if (output) {
-      text(output, () => now().toLocaleTimeString());
-    }
-
-    const intervalId = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-
-    onCleanup(() => {
-      clearInterval(intervalId);
-    });
+    const id = setInterval(() => setNow(new Date()), 1000);
+    onCleanup(() => clearInterval(id)); // runs when this root() is disposed
   });
-
-  onCleanup(cleanup);
 }
 
 export function initBasicExamples() {

@@ -7,20 +7,36 @@
 }}
 
 <main id="main-content" class="page-main">
-  <section class="section section--tight">
-    <div class="container">
+  <section class="section">
+    <div class="examples-wrap">
       <div class="section__head">
-        <span class="section__eyebrow">Examples</span>
-        <h2 class="section__title">Start with plain DOMJuggler</h2>
+        <span class="section__eyebrow">01 The basics</span>
+        <h2 class="section__title">Start with plain domjuggler</h2>
         <p class="section__lead">
-          These first examples do not use the island runtime. They show the core
-          page shape directly: HTML on the page, one JS module that imports
-          domjuggler, and the cleanup returned by <code>enhance()</code> or
-          <code>mount()</code> registered with the page owner.
+          No island runtime here - just the core shape: HTML on the page, one ES
+          module that imports domjuggler, and behaviour wired to it. Open
+          <em>View source</em> on any card for the whole thing - the markup and the
+          complete module, with nothing imported that isn't shown.
         </p>
       </div>
 
-      <div class="examples-grid examples-grid--basics">
+      <details class="example-setup" open>
+        <summary>Setup - how every example on this page loads</summary>
+        <p class="code-pair__label">HTML - map the "domjuggler" specifier once, then load your module</p>
+        <pre><code class="language-html">&lt;script type="importmap"&gt;
+  { "imports": { "domjuggler": "/assets/js/domjuggler.js" } }
+&lt;/script&gt;
+&lt;script type="module" src="/your-page.js"&gt;&lt;/script&gt;</code></pre>
+      </details>
+
+      <div class="callout callout--tip">
+        <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+        <div class="callout__body">
+          <p><strong>Cleanup and <code>root()</code>, in one breath.</strong> <code>enhance()</code>, <code>mount()</code>, and <code>root()</code> each return a cleanup function and own everything created inside them - bindings, listeners, effects. Inside one of those scopes you don't clean up by hand; call the returned cleanup only before you remove that DOM. Use <code>onCleanup()</code> for resources domjuggler didn't create (timers, observers, sockets). Reach for <code>root()</code> only when reactive work isn't already inside <code>enhance()</code> or <code>mount()</code>.</p>
+        </div>
+      </div>
+
+      <div class="examples-grid">
         <section class="demo" data-example-enhance-counter>
           <div class="demo__head">
             <div><h3 class="demo__title">Enhance existing HTML</h3><p class="demo__desc">signal + text + on</p></div>
@@ -41,26 +57,25 @@
   &lt;button type="button" data-example-inc&gt;+ Increment&lt;/button&gt;
   &lt;button type="button" data-example-reset&gt;Reset&lt;/button&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">JS - page entry module</p>
-            <pre><code class="language-js">import { root, enhance, signal, text, on, onCleanup } from "domjuggler";
+            <p class="code-pair__label">JS - your module (loaded with &lt;script type="module"&gt;)</p>
+            <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
 
-root(() =&gt; {
-  const counter = document.querySelector("[data-example-enhance-counter]");
-  if (!counter) return;
+const el = document.querySelector("[data-example-enhance-counter]");
 
-  const cleanup = enhance(counter, (scope) =&gt; {
-    const output = scope.querySelector("[data-example-count]");
-    const increment = scope.querySelector("[data-example-inc]");
-    const reset = scope.querySelector("[data-example-reset]");
-    const [count, setCount] = signal(0);
+// enhance() binds to existing HTML and OWNS the bindings + listeners inside it,
+// so there's nothing to clean up by hand while the element stays on the page.
+const cleanup = enhance(el, (scope) =&gt; {
+  const output = scope.querySelector("[data-example-count]");
+  const increment = scope.querySelector("[data-example-inc]");
+  const reset = scope.querySelector("[data-example-reset]");
+  const [count, setCount] = signal(0);
 
-    text(output, () =&gt; String(count()));
-    on(increment, "click", () =&gt; setCount((value) =&gt; value + 1));
-    on(reset, "click", () =&gt; setCount(0));
-  });
+  text(output, () =&gt; String(count())); // re-runs only when count() changes
+  on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
+  on(reset, "click", () =&gt; setCount(0));
+});
 
-  onCleanup(cleanup);
-});</code></pre>
+// cleanup(); // call this before you remove the element from the page</code></pre>
           </details>
         </section>
 
@@ -76,40 +91,34 @@ root(() =&gt; {
             <summary>View source</summary>
             <p class="code-pair__label">HTML - empty region the client owns</p>
             <pre><code class="language-html">&lt;div data-example-mount-app&gt;&lt;/div&gt;</code></pre>
-            <p class="code-pair__label">JS - page entry module</p>
-            <pre><code class="language-js">import { root, mount, signal, text, on, onCleanup } from "domjuggler";
+            <p class="code-pair__label">JS - your module (loaded with &lt;script type="module"&gt;)</p>
+            <pre><code class="language-js">import { mount, signal, text, on } from "domjuggler";
 
-root(() =&gt; {
-  const host = document.querySelector("[data-example-mount-app]");
-  if (!host) return;
+const host = document.querySelector("[data-example-mount-app]");
 
-  const cleanup = mount(host, (scope) =&gt; {
-    const [count, setCount] = signal(0);
-    const output = document.createElement("output");
-    const increment = document.createElement("button");
-    const reset = document.createElement("button");
+// mount() clears the container, then JS builds and OWNS its contents.
+const cleanup = mount(host, (scope) =&gt; {
+  const [count, setCount] = signal(0);
+  const output = document.createElement("output");
+  const increment = document.createElement("button");
 
-    increment.type = "button";
-    increment.textContent = "+ Increment";
-    reset.type = "button";
-    reset.textContent = "Reset";
+  increment.type = "button";
+  increment.textContent = "+ Increment";
 
-    text(output, () =&gt; String(count()));
-    on(increment, "click", () =&gt; setCount((value) =&gt; value + 1));
-    on(reset, "click", () =&gt; setCount(0));
+  text(output, () =&gt; String(count()));
+  on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
 
-    scope.append(output, increment, reset);
-  });
+  scope.append(output, increment);
+});
 
-  onCleanup(cleanup);
-});</code></pre>
+// cleanup() stops the reactive work; it does not restore the old DOM.</code></pre>
           </details>
         </section>
 
         <section class="demo" data-example-clock>
           <div class="demo__head">
-            <div><h3 class="demo__title">Clean up external work</h3><p class="demo__desc">timer + onCleanup</p></div>
-            <span class="demo__badge">Manual cleanup</span>
+            <div><h3 class="demo__title">root() for standalone work</h3><p class="demo__desc">root + signal + onCleanup</p></div>
+            <span class="demo__badge">root()</span>
           </div>
           <div class="demo__stage">
             <time class="widget-readout" data-example-time>--:--:--</time>
@@ -120,43 +129,35 @@ root(() =&gt; {
             <pre><code class="language-html">&lt;section data-example-clock&gt;
   &lt;time data-example-time&gt;--:--:--&lt;/time&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">JS - page entry module</p>
-            <pre><code class="language-js">import { root, enhance, signal, text, onCleanup } from "domjuggler";
+            <p class="code-pair__label">JS - your module (loaded with &lt;script type="module"&gt;)</p>
+            <pre><code class="language-js">import { root, signal, text, onCleanup } from "domjuggler";
 
-root(() =&gt; {
-  const clock = document.querySelector("[data-example-clock]");
-  if (!clock) return;
+const output = document.querySelector("[data-example-time]");
 
-  const cleanup = enhance(clock, (scope) =&gt; {
-    const output = scope.querySelector("[data-example-time]");
-    const [now, setNow] = signal(new Date());
+// root() is a lifecycle boundary for reactive work that ISN'T wrapped by
+// enhance()/mount() - here a ticking signal, a binding, and a timer.
+const dispose = root(() =&gt; {
+  const [now, setNow] = signal(new Date());
+  text(output, () =&gt; now().toLocaleTimeString()); // owned by root()
 
-    text(output, () =&gt; now().toLocaleTimeString());
+  const id = setInterval(() =&gt; setNow(new Date()), 1000);
+  onCleanup(() =&gt; clearInterval(id)); // runs when dispose() is called
+});
 
-    const intervalId = setInterval(() =&gt; {
-      setNow(new Date());
-    }, 1000);
-
-    onCleanup(() =&gt; {
-      clearInterval(intervalId);
-    });
-  });
-
-  onCleanup(cleanup);
-});</code></pre>
+// dispose(); // stops the clock, the binding, and clears the timer</code></pre>
           </details>
         </section>
       </div>
     </div>
   </section>
 
-  <section class="section">
-    <div class="container">
+  <section class="section section--rule">
+    <div class="examples-wrap">
       <div class="section__head">
-        <span class="section__eyebrow">Islands</span>
+        <span class="section__eyebrow">02 Islands</span>
         <h2 class="section__title">Then defer hydration with islands</h2>
         <p class="section__lead">
-          Islands use the same DOMJuggler APIs, but the page first starts an
+          Islands use the same domjuggler APIs, but the page first starts an
           island runtime. The runtime scans HTML markers, imports modules from
           an allowlist, calls each module's <code>init()</code>, and owns the
           cleanup returned by that module.
@@ -233,12 +234,16 @@ root(() =&gt; {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module JS - /assets/js/islands/counter.js</p>
-            <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+            <p class="code-pair__label">Island module - /assets/js/islands/counter.js (shown in full)</p>
+            <pre><code class="language-js">// The runtime calls init(element, props) when this island ACTIVATES. The timing
+// comes from data-client (here "visible" - on scroll into view); props is parsed
+// from data-props. Returning enhance()'s cleanup hands ownership to the runtime.
+import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el, props = {}) {
+  // enhance() owns every binding + listener inside it - torn down on cleanup.
   return enhance(el, (scope) =&gt; {
-    const start = Number.isFinite(+props.start) ? +props.start : 0;
+    const start = Number.isFinite(+props.start) ? +props.start : 0; // from data-props
     const [count, setCount] = signal(start);
 
     const output = scope.querySelector("[data-js-count]");
@@ -246,12 +251,12 @@ export function init(el, props = {}) {
     const dec = scope.querySelector("[data-js-dec]");
     const reset = scope.querySelector("[data-js-reset]");
 
-    if (output) text(output, () =&gt; String(count()));
+    if (output) text(output, () =&gt; String(count())); // re-runs when count() changes
     if (inc) on(inc, "click", () =&gt; setCount((n) =&gt; n + 1));
     if (dec) on(dec, "click", () =&gt; setCount((n) =&gt; n - 1));
     if (reset) on(reset, "click", () =&gt; setCount(start));
 
-    el.setAttribute("data-hydrated", "");
+    el.setAttribute("data-hydrated", ""); // lets CSS hide the "waiting…" hint
   });
 }</code></pre>
           </details>
@@ -289,8 +294,10 @@ export function init(el, props = {}) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module JS - /assets/js/islands/reactive-bindings.js</p>
-            <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
+            <p class="code-pair__label">Island module - /assets/js/islands/reactive-bindings.js (shown in full)</p>
+            <pre><code class="language-js">// One signal (name) drives three bindings. Each text() accessor re-runs only
+// when name() actually changes - that is the "fine-grained" part.
+import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) =&gt; {
@@ -337,16 +344,11 @@ export function init(el) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module JS - /assets/js/islands/dynamic-list.js</p>
-            <pre><code class="language-js">import { enhance, signal, each, when, on } from "domjuggler";
-
-function removeButton(label) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.setAttribute("aria-label", `Remove ${label}`);
-  button.textContent = "Remove";
-  return button;
-}
+            <p class="code-pair__label">Island module - /assets/js/islands/dynamic-list.js (shown in full)</p>
+            <pre><code class="language-js">// each(parent, list, key, render) reconciles by KEY (here item.id, not the array
+// index), so each row keeps its DOM across add / remove / reorder. A row's
+// "Remove" listener is owned by that row and torn down when the row leaves.
+import { enhance, signal, each, when, on } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) =&gt; {
@@ -365,7 +367,6 @@ export function init(el) {
         event.preventDefault();
         const value = (input?.value || "").trim();
         if (!value) return;
-
         setItems((arr) =&gt; [...arr, { id: nextId++, label: value }]);
         if (input) {
           input.value = "";
@@ -375,22 +376,29 @@ export function init(el) {
     }
 
     if (list) {
+      // render(item) runs once per key; per-item updates come from signals it closes over.
       each(list, items, (item) =&gt; item.id, (item) =&gt; {
         const li = document.createElement("li");
-        const span = document.createElement("span");
-        const remove = removeButton(item.label);
+        li.className = "widget-list__item";
 
-        span.textContent = item.label;
+        const label = document.createElement("span");
+        label.textContent = item.label;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove";
         on(remove, "click", () =&gt; {
           setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item.id));
         });
 
-        li.append(span, remove);
+        li.append(label, remove);
         return li;
       });
 
+      // when(parent, condition, render): shows a message only while the list is empty.
       when(list, () =&gt; items().length === 0, () =&gt; {
         const li = document.createElement("li");
+        li.className = "widget-empty";
         li.textContent = "Nothing here - add an item above.";
         return li;
       });
@@ -413,7 +421,7 @@ export function init(el) {
               <button type="button" class="button button--primary button--sm" data-js-load>Load a fact</button>
               <span class="widget-status" data-js-status>idle</span>
             </div>
-            <div data-js-output class="widget-readout" style="min-width:0;text-align:left;width:100%">Press “Load a fact”.</div>
+            <div data-js-output class="widget-readout">Press “Load a fact”.</div>
             <span class="demo__pending">waiting to hydrate…</span>
           </div>
           <details class="demo__source">
@@ -427,27 +435,24 @@ export function init(el) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module JS - /assets/js/islands/async-data.js</p>
-            <pre><code class="language-js">import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
+            <p class="code-pair__label">Island module - /assets/js/islands/async-data.js (shown in full)</p>
+            <pre><code class="language-js">// A signal models the request state ("idle" | "loading" | "done"). The in-flight
+// request is a resource domjuggler didn't create, so it's cancelled in
+// onCleanup() - which runs if the island is torn down mid-request.
+import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
 
 const FACTS = [
   "domjuggler enhances HTML instead of replacing it.",
-  "Effects, listeners, and observers are torn down with their scope.",
-  "Islands can hydrate on visible, idle, or media queries.",
+  "Signals are pull-based - readers subscribe on access.",
+  "each() keeps a row's DOM across reorders via its key.",
 ];
 
+// A cancelable delay, standing in for fetch(url, { signal }).
 function wait(ms, signal) {
   return new Promise((resolve) =&gt; {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-
+    if (signal.aborted) return resolve();
     const id = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () =&gt; {
-      clearTimeout(id);
-      resolve();
-    }, { once: true });
+    signal.addEventListener("abort", () =&gt; { clearTimeout(id); resolve(); }, { once: true });
   });
 }
 
@@ -456,18 +461,16 @@ export function init(el) {
     const button = scope.querySelector("[data-js-load]");
     const statusEl = scope.querySelector("[data-js-status]");
     const output = scope.querySelector("[data-js-output]");
-    const [state, setState] = signal("idle");
+
+    const [state, setState] = signal("idle"); // idle | loading | done
     let pendingRequest = null;
 
-    onCleanup(() =&gt; {
-      pendingRequest?.abort();
-    });
+    // Cancel any in-flight request when this island is disposed.
+    onCleanup(() =&gt; pendingRequest?.abort());
 
     if (statusEl) {
       text(statusEl, () =&gt; state());
-      effect(() =&gt; {
-        statusEl.classList.toggle("is-loading", state() === "loading");
-      });
+      effect(() =&gt; statusEl.classList.toggle("is-loading", state() === "loading"));
     }
 
     if (button) {
@@ -480,12 +483,9 @@ export function init(el) {
         if (output) output.textContent = "Loading…";
 
         try {
-          await wait(800, controller.signal);
+          await wait(600 + Math.random() * 600, controller.signal);
           if (controller.signal.aborted) return;
-
-          if (output) {
-            output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
-          }
+          if (output) output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
           setState("done");
         } finally {
           if (pendingRequest === controller) pendingRequest = null;
@@ -506,7 +506,7 @@ export function init(el) {
             <span class="demo__badge">Hydrates when idle</span>
           </div>
           <div class="demo__stage">
-            <p data-js-when class="widget-readout" style="min-width:0;text-align:left;width:100%">Not hydrated yet.</p>
+            <p data-js-when class="widget-readout">Not hydrated yet.</p>
             <span class="demo__pending">waiting for idle…</span>
           </div>
           <details class="demo__source">
@@ -518,18 +518,18 @@ export function init(el) {
     &lt;span class="demo__pending"&gt;waiting for idle…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module JS - /assets/js/islands/lazy-panel.js</p>
-            <pre><code class="language-js">import { enhance } from "domjuggler";
+            <p class="code-pair__label">Island module - /assets/js/islands/lazy-panel.js (shown in full)</p>
+            <pre><code class="language-js">// data-client="idle" tells the runtime to activate this island after first
+// paint, when the browser is idle (requestIdleCallback, with a timeout fallback).
+import { enhance } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) =&gt; {
     const target = scope.querySelector("[data-js-when]");
-
     if (target) {
       const time = new Date().toLocaleTimeString();
       target.textContent = `Hydrated at ${time}, after the browser went idle.`;
     }
-
     el.setAttribute("data-hydrated", "");
   });
 }</code></pre>

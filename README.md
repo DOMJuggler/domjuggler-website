@@ -63,5 +63,29 @@ No npm dependency, no build step - Harold just copies it into `build/`.
 
 ## Deploy
 
-Netlify: build command `npm run build`, publish directory `build`. `_redirects`
+Netlify: build command `npm run build`, publish directory `build`.
+`src/statics/_redirects` and `src/statics/sitemap.xml` are **generated** from the
+page set by `scripts/generate-meta.mjs` (wired as the `prebuild`/`prestart` npm
+hooks, so they regenerate on every build and never drift). `_redirects`
 canonicalises `.html` URLs to the clean, no-trailing-slash form.
+
+## License
+
+[MIT](https://github.com/domjuggler/domjuggler/blob/main/LICENSE) © 2026 Julian
+Ćwirko. This repository (the site's templates, styles, and scripts) and the
+domjuggler library it documents are both MIT-licensed - use, modify, and
+distribute freely, keeping the copyright notice. The documentation content
+mirrors the domjuggler library docs.
+
+**Disclaimer.** domjuggler and this documentation are provided "as is", without
+warranty of any kind. The author is not liable for any damages or issues arising
+from their use; review and test before relying on them in production.
+
+**Privacy.** The site sets no cookies and runs no analytics or third-party
+requests at runtime. Full details on the [legal page](https://domjuggler.com/legal).
+
+### Vendored third-party
+
+- [Lunr.js](https://lunrjs.com) - MIT (client-side search)
+- [highlight.js](https://highlightjs.org) - BSD 3-Clause (syntax highlighting)
+- [domjuggler](https://github.com/domjuggler/domjuggler) - MIT (the library itself; the standalone build is vendored at `src/assets/js/domjuggler.js`)

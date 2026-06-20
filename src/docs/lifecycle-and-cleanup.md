@@ -35,19 +35,28 @@ larger widgets.
 
 ## Who Owns Cleanup?
 
-| Work | Inside `enhance()` / `mount()` / `root()` | Outside an owner scope |
-| --- | --- | --- |
-| `text(node, accessor)` | scope owns it | keep returned cleanup |
-| `attr(node, name, accessor)` | scope owns it | keep returned cleanup |
-| `prop(node, name, accessor)` | scope owns it | keep returned cleanup |
-| `classList(node, accessor)` | scope owns it | keep returned cleanup |
-| `style(node, accessor)` | scope owns it | keep returned cleanup |
-| `on(node, type, handler)` | scope owns it | keep returned cleanup |
-| `effect(fn)` | scope owns it | keep returned cleanup |
-| `when(parent, condition, render)` | scope owns it | keep returned cleanup |
-| `each(parent, list, key, render)` | scope owns it | keep returned cleanup |
-| `setInterval`, observers, external subscriptions | use `onCleanup()` | clean up yourself |
-| island `init()` | return cleanup from `init()` | runtime calls returned cleanup |
+<table>
+  <thead>
+    <tr>
+      <th>Work</th>
+      <th>Inside <code>enhance()</code> / <code>mount()</code> / <code>root()</code></th>
+      <th>Outside an owner scope</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>text(node, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>attr(node, name, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>prop(node, name, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>classList(node, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>style(node, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>on(node, type, handler)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>effect(fn)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>when(parent, condition, render)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>each(parent, list, key, render)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
+    <tr><td><code>setInterval</code>, observers, external subscriptions</td><td>use <code>onCleanup()</code></td><td>clean up yourself</td></tr>
+    <tr><td>island <code>init()</code></td><td>return cleanup from <code>init()</code></td><td>runtime calls returned cleanup</td></tr>
+  </tbody>
+</table>
 
 Static DOM writes such as `text(label, "Ready")` return a no-op cleanup.
 You can ignore it.

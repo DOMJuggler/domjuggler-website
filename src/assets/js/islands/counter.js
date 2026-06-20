@@ -1,9 +1,19 @@
-// Island: a reactive counter that enhances server-rendered markup.
+// Island module: counter.
+//
+// The island runtime calls init(element, props) when this island ACTIVATES.
+// Activation timing comes from the markup's data-client (here "visible" - when
+// the element scrolls into view). props is parsed from data-props.
+//
+// Returning the cleanup from enhance() hands ownership to the runtime, which
+// calls it on runtime.destroy().
+
 import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el, props = {}) {
+  // enhance() binds behaviour to the existing markup and OWNS every binding and
+  // listener created inside it - they are torn down automatically on cleanup.
   return enhance(el, (scope) => {
-    const start = Number.isFinite(+props.start) ? +props.start : 0;
+    const start = Number.isFinite(+props.start) ? +props.start : 0; // from data-props
     const [count, setCount] = signal(start);
 
     const output = scope.querySelector("[data-js-count]");
@@ -11,11 +21,11 @@ export function init(el, props = {}) {
     const dec = scope.querySelector("[data-js-dec]");
     const reset = scope.querySelector("[data-js-reset]");
 
-    if (output) text(output, () => String(count()));
+    if (output) text(output, () => String(count())); // re-runs when count() changes
     if (inc) on(inc, "click", () => setCount((n) => n + 1));
     if (dec) on(dec, "click", () => setCount((n) => n - 1));
     if (reset) on(reset, "click", () => setCount(start));
 
-    el.setAttribute("data-hydrated", "");
+    el.setAttribute("data-hydrated", ""); // lets CSS hide the "waiting…" hint
   });
 }

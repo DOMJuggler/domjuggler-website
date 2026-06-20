@@ -1,16 +1,18 @@
-// Island: async loading with a reactive status. Simulated latency keeps the
-// demo self-contained (no network dependency).
+// Island module: async loading with a reactive status.
+//
+// A signal models the request state ("idle" | "loading" | "done"). Latency is
+// simulated so the demo needs no network. Lifecycle lesson: the in-flight
+// request is a resource domjuggler did not create, so it is cancelled in
+// onCleanup() - which runs if the island is torn down mid-request.
 import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
 
 const FACTS = [
   "domjuggler enhances HTML instead of replacing it.",
   "Signals are pull-based - readers subscribe on access.",
   "each() keeps a row's DOM across reorders via its key.",
-  "Effects, listeners, and observers are torn down with their scope.",
-  "The whole standalone build is a single ES module.",
-  "Islands can hydrate on visible, idle, or media queries.",
 ];
 
+// A cancelable delay, standing in for fetch(url, { signal }).
 function wait(ms, signal) {
   return new Promise((resolve) => {
     if (signal.aborted) {
@@ -39,6 +41,7 @@ export function init(el) {
     const [state, setState] = signal("idle"); // idle | loading | done
     let pendingRequest = null;
 
+    // Cancel any in-flight request when this island is disposed.
     onCleanup(() => {
       pendingRequest?.abort();
     });

@@ -1,5 +1,8 @@
-// Island: hydrates lazily (data-client="idle"). Proves the activation strategy
-// by stamping the moment it came alive.
+// Island module: lazy panel.
+//
+// data-client="idle" tells the runtime to activate this island after first
+// paint, when the browser is idle (requestIdleCallback, with a timeout
+// fallback). It stamps the activation time to prove WHEN init() ran.
 import { enhance } from "domjuggler";
 
 export function init(el) {

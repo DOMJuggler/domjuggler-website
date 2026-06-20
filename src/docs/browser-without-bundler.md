@@ -17,11 +17,28 @@ domjuggler is ESM-only and ships ready to run in modern browsers, so you can use
 it on a plain static HTML page with **no build step**. There are three ways to
 load it; pick by how you want to source the code.
 
-| Path | You write | Best for |
-| --- | --- | --- |
-| **CDN (esm.sh)** | `import … from "https://esm.sh/domjuggler@0.1.0"` | prototypes, demos, quickest start (after publish) |
-| **Self-hosted single file** | `import … from "./vendor/domjuggler.js"` | production static sites; works offline, no third party at runtime |
-| **Import map** | `import … from "domjuggler"` + a map | self-hosting while keeping bare `"domjuggler"` specifiers |
+<table>
+  <thead>
+    <tr><th>Path</th><th>You write</th><th>Best for</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>CDN (esm.sh)</strong></td>
+      <td><code>import … from "https://esm.sh/domjuggler@0.1.0"</code></td>
+      <td>prototypes, demos, quickest start (after publish)</td>
+    </tr>
+    <tr>
+      <td><strong>Self-hosted single file</strong></td>
+      <td><code>import … from "./vendor/domjuggler.js"</code></td>
+      <td>production static sites; works offline, no third party at runtime</td>
+    </tr>
+    <tr>
+      <td><strong>Import map</strong></td>
+      <td><code>import … from "domjuggler"</code> + a map</td>
+      <td>self-hosting while keeping bare <code>"domjuggler"</code> specifiers</td>
+    </tr>
+  </tbody>
+</table>
 
 All three load the **same public API**. The self-hosted and import-map paths use
 one file - `domjuggler.js` - that contains the entire surface

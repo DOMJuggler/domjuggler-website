@@ -1,4 +1,8 @@
-// Island: live text bindings driven by a single signal.
+// Island module: reactive bindings.
+//
+// One signal (name) drives three bindings. Each text() accessor re-runs only
+// when name() actually changes - that is the "fine-grained" part.
+
 import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el) {

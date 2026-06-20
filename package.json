@@ -2,9 +2,12 @@
   "name": "domjuggler-website",
   "version": "0.1.0",
   "private": true,
-  "description": "Documentation website for domjuggler — built with domjuggler.",
+  "description": "Documentation website for domjuggler - built with domjuggler.",
   "scripts": {
+    "meta": "node scripts/generate-meta.mjs",
+    "prebuild": "node scripts/generate-meta.mjs",
     "build": "harold-scripts build",
+    "prestart": "node scripts/generate-meta.mjs",
     "start": "harold-scripts start"
   },
   "devDependencies": {

@@ -1,0 +1,105 @@
+{{> head
+  title="Legal"
+  description="License, disclaimer, and privacy for domjuggler. Free MIT-licensed software, and a static website that collects nothing."
+  ogTitle="domjuggler - Legal"
+  ogDescription="MIT license, no-warranty disclaimer, and a privacy-by-default static site."
+  ogUrl="https://domjuggler.com/legal"
+}}
+
+<main id="main-content" class="page-main">
+  <section class="section">
+    <div class="container container--narrow">
+      <div class="section__head">
+        <span class="section__eyebrow">Legal</span>
+        <h1 class="section__title">License, disclaimer &amp; privacy</h1>
+      </div>
+
+      <article class="prose">
+        <p>
+          domjuggler is free, open-source software. This page covers its license,
+          the usual no-warranty disclaimer, and how this website handles your
+          privacy. The short version: the library is MIT-licensed, and this site
+          collects nothing about you.
+        </p>
+
+        <h2>License</h2>
+        <p>
+          domjuggler is released under the <strong>MIT License</strong>, Copyright
+          (c) 2026 Julian Ćwirko. You are free to use it in personal, commercial,
+          and closed-source projects, and to copy, modify, merge, publish,
+          distribute, sublicense, and sell copies, provided the copyright and
+          permission notice are included. The full text ships in the repository's
+          <a href="https://github.com/domjuggler/domjuggler/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>
+          file.
+        </p>
+        <p>
+          The documentation on this site is provided freely for reference, and the
+          code snippets and examples are yours to use in your own projects.
+        </p>
+
+        <h2>Disclaimer and warranty</h2>
+        <p>
+          domjuggler and this documentation are provided "as is", without warranty
+          of any kind, express or implied, including but not limited to the
+          warranties of merchantability, fitness for a particular purpose, and
+          non-infringement. To the fullest extent permitted by law, the author is
+          not liable for any claim, damages, data loss, security issue, or other
+          liability arising from the software or the documentation.
+        </p>
+        <p>
+          You are responsible for reviewing, testing, and validating domjuggler in
+          your own environment before relying on it in production. Examples are for
+          illustration and may omit error handling, accessibility, or security
+          hardening that real-world use requires.
+        </p>
+        <p>
+          Found a security issue? Please report it responsibly through the project's
+          <a href="https://github.com/domjuggler/domjuggler/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security policy</a>
+          rather than a public issue.
+        </p>
+
+        <h2>Privacy</h2>
+        <p>This website is a static site, built to respect your privacy by default:</p>
+        <ul>
+          <li><strong>No analytics, no cookies, no tracking.</strong> There is no analytics, advertising, or fingerprinting, and the site sets no cookies.</li>
+          <li><strong>No third-party requests at runtime.</strong> Fonts are your system fonts, and every script (domjuggler, Lunr, highlight.js) is served from this domain - your browser never contacts a third-party CDN to view these pages.</li>
+          <li><strong>Search stays in your browser.</strong> The command palette builds its index locally from a JSON file on this site; what you type is never sent anywhere.</li>
+          <li><strong>Local storage only.</strong> Your theme choice (light, dark, or system) is saved in your browser's localStorage and never leaves your device.</li>
+        </ul>
+        <p>
+          This site is served as static files on Netlify. Like any web host, the
+          host may process standard request data such as your IP address and user
+          agent in its server logs to deliver the pages; this is outside our control
+          and we do not use it.
+        </p>
+
+        <h2>Trademarks and branding</h2>
+        <p>
+          The "domjuggler" name and the jester mark are the work of Julian Ćwirko.
+          The MIT license covers the software and documentation; it does not grant
+          rights to use the project name or logo in a way that implies endorsement
+          or affiliation. You are welcome to reference and link to the project.
+        </p>
+
+        <h2>Third-party software</h2>
+        <p>This site bundles a few open-source libraries, with thanks:</p>
+        <ul>
+          <li><a href="https://lunrjs.com" target="_blank" rel="noopener noreferrer">Lunr.js</a> - MIT License (client-side search)</li>
+          <li><a href="https://highlightjs.org" target="_blank" rel="noopener noreferrer">highlight.js</a> - BSD 3-Clause License (syntax highlighting)</li>
+          <li><a href="https://haroldjs.com" target="_blank" rel="noopener noreferrer">Harold</a> - the static site generator used to build this site</li>
+        </ul>
+
+        <h2>Contact</h2>
+        <p>
+          Questions about licensing or privacy? Open an issue on
+          <a href="https://github.com/domjuggler/domjuggler" target="_blank" rel="noopener noreferrer">GitHub</a>
+          or email <a href="mailto:julian.cwirko@gmail.com">julian.cwirko@gmail.com</a>.
+        </p>
+
+        <p class="doc-meta">Last updated: June 20, 2026.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+{{> footer}}

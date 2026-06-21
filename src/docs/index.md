@@ -37,8 +37,8 @@ JavaScript-owned single-page app when you want one.
 - [API Reference](/docs/api) lists every public function and type.
 - [Architecture](/docs/architecture) explains package boundaries and internal
   design choices.
-- [Technical Reading Path](/docs/technical-tutorial) points maintainers through
-  the codebase in a sensible order.
+- [Technical Tutorial](/docs/technical-tutorial) is the mental model - how
+  signals, scopes, bindings, and islands fit together.
 - [Technical Deep Dive](/docs/technical-deep-dive) keeps the longer source-tree
   walkthrough.
 

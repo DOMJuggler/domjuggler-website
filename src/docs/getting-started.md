@@ -26,7 +26,13 @@ The main decision:
 
 ## Install And Import
 
-After installation, import from the layer you need:
+Install from npm:
+
+```bash
+npm install domjuggler
+```
+
+Then import from the layer you need:
 
 ```js
 import { signal } from "domjuggler/core";

@@ -57,12 +57,16 @@ function initClock() {
   const output = document.querySelector("[data-example-time]");
   if (!output) return;
 
+  // This root() is intentionally page-lived: nothing disposes it, so the clock
+  // ticks until the page unloads (not a leak - it is the whole demo). onCleanup()
+  // is wired anyway to show the pattern; it would clear the timer if a parent
+  // ever disposed this root.
   root(() => {
     const [now, setNow] = signal(new Date());
     text(output, () => now().toLocaleTimeString()); // owned by root()
 
     const id = setInterval(() => setNow(new Date()), 1000);
-    onCleanup(() => clearInterval(id)); // runs when this root() is disposed
+    onCleanup(() => clearInterval(id)); // runs if this root() is ever disposed
   });
 }
 

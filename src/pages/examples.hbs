@@ -15,8 +15,9 @@
         <p class="section__lead">
           No island runtime here - just the core shape: HTML on the page, one ES
           module that imports domjuggler, and behaviour wired to it. Open
-          <em>View source</em> on any card for the whole thing - the markup and the
-          complete module, with nothing imported that isn't shown.
+          <em>View source</em> on any card for a self-contained version of the
+          pattern: the markup plus a complete module, with nothing imported that
+          isn't shown.
         </p>
       </div>
 
@@ -100,15 +101,25 @@ const host = document.querySelector("[data-example-mount-app]");
 const cleanup = mount(host, (scope) =&gt; {
   const [count, setCount] = signal(0);
   const output = document.createElement("output");
+  const row = document.createElement("div");
   const increment = document.createElement("button");
+  const reset = document.createElement("button");
 
+  output.className = "widget-count";
+  row.className = "widget-row";
   increment.type = "button";
+  increment.className = "button button--primary button--sm";
   increment.textContent = "+ Increment";
+  reset.type = "button";
+  reset.className = "button button--secondary button--sm";
+  reset.textContent = "Reset";
 
   text(output, () =&gt; String(count()));
   on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
+  on(reset, "click", () =&gt; setCount(0));
 
-  scope.append(output, increment);
+  row.append(increment, reset);
+  scope.append(output, row);
 });
 
 // cleanup() stops the reactive work; it does not restore the old DOM.</code></pre>
@@ -136,12 +147,14 @@ const output = document.querySelector("[data-example-time]");
 
 // root() is a lifecycle boundary for reactive work that ISN'T wrapped by
 // enhance()/mount() - here a ticking signal, a binding, and a timer.
-const dispose = root(() =&gt; {
+const dispose = root((dispose) =&gt; {
   const [now, setNow] = signal(new Date());
   text(output, () =&gt; now().toLocaleTimeString()); // owned by root()
 
   const id = setInterval(() =&gt; setNow(new Date()), 1000);
   onCleanup(() =&gt; clearInterval(id)); // runs when dispose() is called
+
+  return dispose;
 });
 
 // dispose(); // stops the clock, the binding, and clears the timer</code></pre>
@@ -265,7 +278,7 @@ export function init(el, props = {}) {
         <!-- Reactive bindings -->
         <section class="demo" data-island="reactive-bindings" data-client="visible">
           <div class="demo__head">
-            <div><h3 class="demo__title">Reactive bindings</h3><p class="demo__desc">prop + text + classList + attr</p></div>
+            <div><h3 class="demo__title">Reactive bindings</h3><p class="demo__desc">signal + text + on</p></div>
             <span class="demo__badge">Hydrates when visible</span>
           </div>
           <div class="demo__stage">
@@ -413,7 +426,7 @@ export function init(el) {
         <!-- Async data -->
         <section class="demo" data-island="async-data" data-client="visible">
           <div class="demo__head">
-            <div><h3 class="demo__title">Async data</h3><p class="demo__desc">when() + loading state</p></div>
+            <div><h3 class="demo__title">Async data</h3><p class="demo__desc">effect + cleanup + loading state</p></div>
             <span class="demo__badge">Hydrates when visible</span>
           </div>
           <div class="demo__stage">

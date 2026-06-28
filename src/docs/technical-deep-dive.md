@@ -10,6 +10,8 @@ ogDescription: "A deep look at the implementation: scheduling, reconciliation, a
 ogUrl: "https://domjuggler.com/docs/technical-deep-dive"
 prev: "/docs/technical-tutorial"
 prevTitle: "Technical tutorial"
+next: "/docs/code-tour"
+nextTitle: "Code tour"
 ---
 This is the long source-tree walkthrough for maintainers. New users should
 start with [Docs Home](/docs) and [Getting Started](/docs/getting-started).

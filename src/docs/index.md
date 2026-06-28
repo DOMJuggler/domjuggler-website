@@ -41,6 +41,9 @@ JavaScript-owned single-page app when you want one.
   signals, scopes, bindings, and islands fit together.
 - [Technical Deep Dive](/docs/technical-deep-dive) keeps the longer source-tree
   walkthrough.
+- [Code Tour](/docs/code-tour) is a hands-on, foundation-first curriculum for
+  reading the whole source - each phase pairs a file with a trace, an
+  experiment, and the test that locks it in.
 
 ## What's Included
 

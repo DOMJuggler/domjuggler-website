@@ -10,8 +10,8 @@ ogDescription: "Practical patterns for common UI: toggles, forms, lists, fetchin
 ogUrl: "https://domjuggler.com/docs/recipes"
 prev: "/docs/islands"
 prevTitle: "Islands"
-next: "/docs/api"
-nextTitle: "API reference"
+next: "/docs/typescript"
+nextTitle: "TypeScript"
 ---
 Common user-facing patterns, each using the public API.
 

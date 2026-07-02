@@ -16,6 +16,7 @@
 /docs/recipes.html                       /docs/recipes                301!
 /docs/technical-deep-dive.html           /docs/technical-deep-dive    301!
 /docs/technical-tutorial.html            /docs/technical-tutorial     301!
+/docs/typescript.html                    /docs/typescript             301!
 
 # Not-found fallback
 /*                                       /404.html                    404

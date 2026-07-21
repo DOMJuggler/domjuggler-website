@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Technical deep dive"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Internals
 excerpt: "A deep look at the implementation: scheduling, reconciliation, and the ownership model."
@@ -9,7 +9,7 @@ ogTitle: "domjuggler - Technical deep dive"
 ogDescription: "A deep look at the implementation: scheduling, reconciliation, and the ownership model."
 ogUrl: "https://domjuggler.com/docs/technical-deep-dive"
 prev: "/docs/technical-tutorial"
-prevTitle: "Technical tutorial"
+prevTitle: "Technical reading path"
 next: "/docs/code-tour"
 nextTitle: "Code tour"
 ---
@@ -46,19 +46,25 @@ The root public entry point in [src/index.ts](https://github.com/domjuggler/domj
 
 ### Public entry points
 
-The package exports are defined manually in [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json):
+The package exports are defined manually in [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json).
+The `exports` map has six keys - five importable entries plus `./package.json`:
 
 - `domjuggler`
 - `domjuggler/core`
 - `domjuggler/dom`
 - `domjuggler/islands`
+- `domjuggler/standalone` - the same public surface as `domjuggler`, built as
+  one self-contained file for no-bundler use
+- `./package.json` - the conventional metadata passthrough
 
-Those map to these source entry files:
+The importable entries map to these source entry files:
 
 - [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts)
 - [src/core/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/core/index.ts)
 - [src/dom/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/dom/index.ts)
 - [src/islands/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts)
+- [src/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/index.ts) again for `standalone`, inlined by
+  [tsdown.standalone.config.ts](https://github.com/domjuggler/domjuggler/blob/main/tsdown.standalone.config.ts)
 
 This is an important part of the package shape. The public API is curated on
 purpose, and internal helpers such as island scanning and prop parsing are kept
@@ -66,14 +72,21 @@ private.
 
 ### Build pipeline
 
-The library build is configured in [tsdown.config.ts](https://github.com/domjuggler/domjuggler/blob/main/tsdown.config.ts).
+The package has two build configurations:
 
-It:
+- [tsdown.config.ts](https://github.com/domjuggler/domjuggler/blob/main/tsdown.config.ts) builds the code-split ESM entry points
+  for bundlers
+- [tsdown.standalone.config.ts](https://github.com/domjuggler/domjuggler/blob/main/tsdown.standalone.config.ts) builds the
+  import-free `dist/standalone/domjuggler.js` artifact for direct browser use
 
-- builds multiple ESM entry points
-- targets browsers, not Node
-- outputs to `dist/`
-- emits minified output and declaration files (no source maps)
+Together they:
+
+- build multiple ESM entry points
+- target browsers, not Node
+- output to `dist/`
+- emit minified output and declaration files (no source maps)
+- keep the standalone artifact on the same public surface as the root
+  `domjuggler` entry rather than introducing a separate API layer
 
 The result is a small package shape that works well across the spectrum: progressively-enhanced pages, islands, multi-entry browser projects, and JavaScript-owned single-page apps.
 
@@ -86,14 +99,23 @@ Validation is spread across a few places:
 - [tests/unit/core-reactivity.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/core-reactivity.test.ts) validates initial core graph behavior
 - [tests/browser/smoke.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/smoke.browser.test.ts) validates browser DOM access and parts of the islands lifecycle
 - [tests/browser/islands.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/islands.browser.test.ts) validates the islands `onError` policy, all four activation strategies, and retry/disposal robustness
-- [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json) wires `publint` and `attw` into the release checks
+- [scripts/check-examples.mjs](https://github.com/domjuggler/domjuggler/blob/main/scripts/check-examples.mjs) browser-smokes built examples, including a path-prefix deployment pass
+- [scripts/check-size.mjs](https://github.com/domjuggler/domjuggler/blob/main/scripts/check-size.mjs) gates per-entry gzip budgets
+- [scripts/check-doc-links.mjs](https://github.com/domjuggler/domjuggler/blob/main/scripts/check-doc-links.mjs) validates Markdown links and anchors
+- [scripts/check-doc-snippets.mjs](https://github.com/domjuggler/domjuggler/blob/main/scripts/check-doc-snippets.mjs) type-checks opted-in doc snippets
+- [scripts/check-inline-scripts.mjs](https://github.com/domjuggler/domjuggler/blob/main/scripts/check-inline-scripts.mjs) type-checks the no-bundler inline scripts
+- [.github/workflows/ci.yml](https://github.com/domjuggler/domjuggler/blob/main/.github/workflows/ci.yml) runs the full gate in CI
+- [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json) wires builds, tests, example smoke, `publint`, and `attw` into the release checks
 
 The unit and browser projects cover the public surface, the core graph, the DOM
 bindings (including anchored `when()` and keyed `each()`), and the islands
-runtime - including the `onError` policy and all four activation strategies.
-Leak-focused tests, a benchmark harness, a size report, a publish-contents
-gate, an HTML-sink source guard (`npm run check:sinks`), and an opt-in
-cross-browser matrix round out the validation (see
+runtime - including the `onError` policy, all four activation strategies,
+strategy validation, and the missing-API fallbacks.
+Leak-focused tests, built-example browser smoke, a benchmark harness, gating
+size budgets with an advisory size report, Markdown link and opt-in snippet
+validation, a publish-contents gate, an HTML-sink source guard
+(`npm run check:sinks`), and the gating cross-browser matrix round out the
+validation (see
 [Architecture](/docs/architecture) for the tooling overview).
 
 ## 3. Source Tree Walkthrough
@@ -207,6 +229,10 @@ It behaves as follows:
 - `fn` runs once immediately
 - `onCleanup()` calls inside the effect are captured
 - if `fn` returns a cleanup function, that cleanup is captured too
+- Promise-returning callbacks are rejected because tracking and ownership are
+  synchronous
+- an error from the body or dependency checking disposes the effect and runs its
+  owned cleanup; throwing memos remain directly retryable
 - the effect reruns when tracked signals or memos change
 - the runtime unsubscribes and resubscribes on each rerun
 - queued reruns are deduplicated and flushed synchronously outside batches
@@ -221,6 +247,7 @@ Behavior:
 
 - `batch()` coalesces downstream effect work and flushes synchronously on outermost exit
 - `untrack()` suppresses dependency collection without changing owner context
+- both contexts end when their callback returns; they do not cross `await`
 
 #### Graph and owner internals
 
@@ -261,7 +288,8 @@ Relevant files:
 It:
 
 - creates a reactive root scope using `root()`
-- runs a setup function against an existing DOM subtree
+- runs a synchronous setup function against an existing DOM subtree and rejects
+  PromiseLike results
 - returns a combined cleanup that first runs the setup cleanup, then disposes the root scope
 
 This is the key progressive-enhancement primitive.
@@ -370,15 +398,18 @@ Internally it keeps several maps and sets:
 
 - `hydrated`: elements that completed initialization
 - `active`: cleanup functions for hydrated islands
-- `pending`: in-flight hydration promises
+- `pending`: the latest per-element hydration task, chained behind any older
+  in-flight generation
 - `scheduled`: cancellation functions for deferred activations
 - `tokens`: monotonic guards to ignore stale async work
 
 Key internal functions:
 
 - `normalizeIslandInit()`: accepts multiple module shapes
-- `disposeElement()`: cancels scheduling, runs cleanup, clears bookkeeping
-- `hydrate()`: loads a module, runs `init()`, stores cleanup, guards against stale async results
+- `disposeElement()`: generation-checks cleanup handles, cancels scheduling, runs
+  active cleanup, and invalidates pending work
+- `hydrate()`: loads a module, runs `init()`, stores cleanup, and serializes a
+  replacement behind stale async init cleanup
 - `schedule()`: chooses the right activation strategy
 - `scan()`: finds island elements and schedules each one
 - `start()`: alias for `scan()`
@@ -431,7 +462,7 @@ The runtime provides:
 - anchored `when()` conditional regions and keyed `each()` list regions, with owner-scoped disposal
 - islands scanning, scheduling, hydration guards, explicit disposal, retry-after-failure, and the `onError` reporting path
 
-The library repository's `examples/` directory holds seven Vite examples - each with a real
+The library repository's `examples/` directory holds eight Vite examples - each with a real
 `index.html` plus entry modules, served by `npm run examples:dev` - plus two
 static no-bundler demos under `examples/no-bundler/` (`cdn-esm-sh`,
 `static-dropin`) that load the real built artifact over a tiny static server
@@ -474,8 +505,10 @@ This path is test-covered.
 6. When the chosen strategy fires, `hydrate()` resolves the module.
 7. `normalizeIslandInit()` accepts a few export shapes.
 8. The island `init()` runs with the element and parsed props from [src/islands/props.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/props.ts).
-9. The returned cleanup is stored in `active`.
-10. `destroy()` or per-element disposal runs cleanup and clears runtime bookkeeping.
+9. The returned cleanup is stored in `active` when its generation is current;
+   stale results are cleaned before a queued replacement starts.
+10. `destroy()` or per-element disposal invalidates that generation and runs its
+    available cleanup; old cleanup handles cannot affect replacements.
 
 ## 7. Sharp Edges to Keep in Mind
 

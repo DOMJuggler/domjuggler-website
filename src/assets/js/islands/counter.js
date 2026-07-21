@@ -2,18 +2,25 @@
 //
 // The island runtime calls init(element, props) when this island ACTIVATES.
 // Activation timing comes from the markup's data-client (here "visible" - when
-// the element scrolls into view). props is parsed from data-props.
+// the element scrolls into view). props is parsed from data-props JSON, which
+// can be ANY JSON value - validate it before reading fields.
 //
 // Returning the cleanup from enhance() hands ownership to the runtime, which
 // calls it on runtime.destroy().
 
 import { enhance, signal, text, on } from "domjuggler";
 
-export function init(el, props = {}) {
+function readStart(props) {
+  if (!props || typeof props !== "object") return 0;
+  const start = props.start;
+  return typeof start === "number" && Number.isFinite(start) ? start : 0;
+}
+
+export function init(el, props) {
   // enhance() binds behaviour to the existing markup and OWNS every binding and
   // listener created inside it - they are torn down automatically on cleanup.
   return enhance(el, (scope) => {
-    const start = Number.isFinite(+props.start) ? +props.start : 0; // from data-props
+    const start = readStart(props); // from data-props
     const [count, setCount] = signal(start);
 
     const output = scope.querySelector("[data-js-count]");

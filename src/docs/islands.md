@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Islands"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Concepts
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
@@ -32,6 +32,7 @@ Public exports:
 - `IslandActivationStrategy`
 - `IslandInit`
 - `IslandModule`
+- `IslandModuleLike`
 - `IslandRuntime`
 - `IslandRuntimeOptions`
 
@@ -92,9 +93,15 @@ an allowlist, because it comes from page markup (see
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
+function readStart(props) {
+  if (!props || typeof props !== "object") return 0;
+  const start = props.start;
+  return typeof start === "number" && Number.isFinite(start) ? start : 0;
+}
+
 // element is the island's own element, passed to init() by the runtime.
 export function init(element, props) {
-  const [count, setCount] = signal(props.start ?? 0);
+  const [count, setCount] = signal(readStart(props));
 
   return mount(element, (root) => {
     // root is that same element; mount() has cleared the placeholder.
@@ -142,10 +149,28 @@ export default {
 
 Supported values:
 
-- `load`: activate after a queued task
-- `idle`: activate through `requestIdleCallback` or a timeout fallback
+- `load`: activate after a queued task once `start()` or `scan()` has seen the
+  island - near-immediate, not literally "on page load"
+- `idle`: activate through `requestIdleCallback`
 - `visible`: activate when `IntersectionObserver` reports visibility
-- `media`: activate when a media query matches
+- `media`: activate when the `data-media` query matches
+
+A missing `data-client` attribute uses the `load` default. A present value is
+matched exactly (no trimming or case folding): an empty or unrecognized value -
+a typo such as `data-client="visble"` - is reported through `onError` and the
+island stays **inactive** until the markup is corrected and a later `scan()`
+picks it up. Lazy activation fails closed instead of silently loading eagerly.
+
+### Exact fallback semantics
+
+Deferred strategies degrade deliberately when a platform capability is missing.
+The degraded behavior is a scheduled load - activation still happens, just
+without the deferral:
+
+- `idle` without `requestIdleCallback` (for example Safari) becomes a
+  one-millisecond timer: near-eager rather than meaningfully idle
+- `visible` without `IntersectionObserver` becomes a scheduled load
+- `media` with no `data-media` query becomes a scheduled load
 
 Example media island:
 
@@ -289,13 +314,17 @@ const runtime = createIslandRuntime({
 
 ## Props
 
-By default, props are parsed from `data-props` as JSON.
+By default, props are parsed from `data-props` as JSON and typed as `unknown`.
 
 ```html
 <div data-island="counter" data-props='{"start":3}'></div>
 ```
 
-Missing or invalid JSON falls back to an empty object.
+Missing or invalid JSON falls back to an empty object. Every other valid JSON
+value is accepted, including `null`, arrays, strings, and numbers, so an island
+must validate the value before reading fields. When a server writes a dynamic
+`data-props` value, serialize it and HTML-escape it for the attribute's quote
+context; do not interpolate raw JSON into markup.
 
 ## Treat Island Names and Props as Untrusted
 
@@ -349,8 +378,8 @@ Two related rules:
   DOMPurify. Strip `data-island`/`data-props` from untrusted HTML before
   calling `scan()` on it, or use the allowlist resolver.
 - `data-props` is parsed with `JSON.parse` - it executes nothing, but it is
-  still attacker-supplied data. Treat the parsed object as untrusted input in
-  your island's `init()`.
+  still attacker-supplied data and may be any JSON value, not necessarily an
+  object. Treat `props` as `unknown` and validate it in your island's `init()`.
 
 ## Cleanup
 
@@ -370,7 +399,10 @@ cleanupFragment();
 runtime.destroy();
 ```
 
-Island modules should return cleanup from `init()`.
+Island modules should return cleanup from `init()`. A cleanup returned by
+`start()` or `scan()` is generation-aware: after that generation is disposed
+and the same element is hydrated again, calling the old handle is a no-op and
+cannot tear down the replacement.
 
 ```js
 export function init(element) {
@@ -379,6 +411,17 @@ export function init(element) {
   });
 }
 ```
+
+Disposal cannot cancel an arbitrary Promise returned by `init()`. If a disposed
+async init is still running, a replacement generation waits for it to settle
+and for its stale cleanup to run before the replacement init starts. This keeps
+old cleanup from undoing newer state, but a stale init that never settles also
+blocks its replacement.
+
+For cancellable loading, prefer a synchronous `init()` that starts the async
+work inside an owned `enhance()` or `mount()` scope and registers an
+`AbortController` there. The runtime can then obtain and call cleanup
+immediately instead of waiting for initialization to finish.
 
 ## Sharing State Across Islands
 
@@ -400,7 +443,8 @@ Every island that imports the same module URL shares the same signal closure.
 - explicit disposal cleans up active island teardown functions
 - `destroy()` is idempotent
 - a failed direct `hydrate()` attempt can be retried later
-- stale async work is guarded by tokens internally
+- cleanup handles cannot dispose a newer generation of the same element
+- replacement generations wait for stale async init and cleanup to settle
 - scheduled background failures are reported through `onError`, while direct
   `hydrate()` failures reject to the caller
 - `load`, `idle`, `visible`, and `media` strategies have browser-driven coverage,

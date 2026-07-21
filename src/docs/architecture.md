@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -11,7 +11,7 @@ ogUrl: "https://domjuggler.com/docs/architecture"
 prev: "/docs/api"
 prevTitle: "API reference"
 next: "/docs/technical-tutorial"
-nextTitle: "Technical tutorial"
+nextTitle: "Technical reading path"
 ---
 `domjuggler` is split into three public layers:
 
@@ -104,10 +104,14 @@ The repo keeps separate unit and browser projects:
 - browser tests cover DOM bindings, anchored `when()`/`each()` regions, cleanup
   ownership, mount/enhance behavior, and islands lifecycle smoke paths
 
-`npm run check` is the single gate: it builds fresh, lints, runs the HTML-sink
-source guard (`check:sinks`), typechecks the library, the example sources, and
-the Node-side tooling scripts (`typecheck:scripts`), runs the full Chromium +
-Firefox + WebKit test matrix, validates package/type exports, and verifies the
-publish contents. It is what
-`prepublishOnly` runs, so every publish is built fresh and verified on all three
-browsers.
+`npm run check` is the single gate: it builds the package and all Vite examples,
+syncs the standalone demo, browser-smokes the built examples in Chromium
+(including a path-prefix deployment pass), enforces per-entry gzip size budgets
+(`check:size`), lints, runs the HTML-sink source guard (`check:sinks`),
+validates Markdown links/anchors (`check:links`), type-checks the no-bundler
+inline scripts (`check:inline`) and opted-in doc snippets (`check:snippets`),
+typechecks the library, example sources, and Node-side tooling scripts
+(`typecheck:scripts`), runs the full Chromium + Firefox + WebKit test matrix,
+validates package/type exports, and verifies publish contents. GitHub Actions
+runs this same gate on pushes and pull requests, and `prepublishOnly` runs it
+before publishing.

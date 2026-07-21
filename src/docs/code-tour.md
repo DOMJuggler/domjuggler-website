@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Code tour"
-publicationDate: "2026-06-28"
+publicationDate: "2026-07-21"
 tags:
   - Internals
 excerpt: "A hands-on, foundation-first curriculum for reading the whole domjuggler source - each phase pairs a file with a trace, an experiment, and the test that locks it in."
@@ -23,7 +23,7 @@ next. Read in order: every phase builds on the one before.
 
 - [Getting Started](/docs/getting-started) and the task guides teach you to *use*
   the library.
-- [Technical Tutorial](/docs/technical-tutorial) gives a bare file order.
+- [Technical Reading Path](/docs/technical-tutorial) gives a bare file order.
 - [Technical Deep Dive](/docs/technical-deep-dive) is a *reference* walkthrough -
   good to keep open beside this one.
 - **This document is a curriculum.** Each phase runs the same loop: **Read →
@@ -32,10 +32,10 @@ next. Read in order: every phase builds on the one before.
   test that locks the behaviour in.
 
 Work the phases in order. They go **foundation-first (inside-out)**: the engine
-at the bottom, the public API at the top. Budget ~30-60 min per phase; the graph
+at the bottom, the public API at the top. Budget ~30–60 min per phase; the graph
 (Phase 2) and regions (Phase 6) are the dense ones - give them more.
 
-The `src/` tree is about 2,600 lines including JSDoc and types (roughly 1,600 of
+The `src/` tree is about 2,900 lines including JSDoc and types (roughly 1,750 of
 actual logic) - small enough that you can genuinely read all of it.
 
 ---
@@ -79,11 +79,11 @@ Note the `.js` extensions on `../../src/...` imports - the source uses
 ESM-with-`.js`-specifiers (Vitest/tsdown resolve them to the `.ts` files). Use
 `it.only` so watch mode runs just your scratch case.
 
-For the DOM, regions, and islands layers (Phases 4-7) you need a real browser:
+For the DOM, regions, and islands layers (Phases 4–7) you need a real browser:
 
 ```bash
 npm run test:browser           # run the browser project (Chromium)
-npm run examples:dev           # the 7 live examples - great for hands-on poking
+npm run examples:dev           # the 8 live examples - great for hands-on poking
 ```
 
 And to *see* the performance shape of what you learn in Phase 2:
@@ -128,7 +128,7 @@ Two rules this layout enforces (worth confirming as you read):
    `batchDepth`, `currentOwner`, the effect queue. That is *why* the docs insist
    on **one copy of domjuggler per page**: two copies have two graphs, and a
    signal from one cannot drive an effect from the other. You will see exactly
-   which module-level `let`s create that constraint in Phases 1-2.
+   which module-level `let`s create that constraint in Phases 1–2.
 
 ---
 
@@ -150,7 +150,7 @@ spine the rest of the document hangs on, and each phase refers back to it.
     <tr><td><strong>0</strong></td><td><em>What am I even looking at?</em> Find the seams and the public/private boundary.</td></tr>
     <tr><td><strong>1</strong></td><td>Reactive code creates long-lived subscriptions and side effects. <strong>How do you guarantee every one of them is torn down?</strong> → the ownership tree.</td></tr>
     <tr><td><strong>2</strong></td><td>When a value changes, <strong>how does it find exactly the computations that depend on it, run each once, in the right order, with no stale reads?</strong> → the reactive graph.</td></tr>
-    <tr><td><strong>3</strong></td><td><strong>What do the public names (<code>signal</code>, <code>effect</code>, …) actually map to?</strong> → the thin veneer over Phases 1-2.</td></tr>
+    <tr><td><strong>3</strong></td><td><strong>What do the public names (<code>signal</code>, <code>effect</code>, …) actually map to?</strong> → the thin veneer over Phases 1–2.</td></tr>
     <tr><td><strong>4</strong></td><td>The engine knows nothing about the DOM. <strong>How does a signal actually move text into a node?</strong> → the bind bridge.</td></tr>
     <tr><td><strong>5</strong></td><td>A page needs <em>somewhere</em> to attach behaviour and <em>one switch</em> to tear it all down. <strong>How?</strong> → <code>enhance</code>/<code>mount</code> scopes.</td></tr>
     <tr><td><strong>6</strong></td><td>Bindings update existing nodes. <strong>How do you add / remove / reorder nodes surgically - without re-rendering the parent or leaking the removed ones?</strong> → anchored regions.</td></tr>
@@ -161,7 +161,7 @@ spine the rest of the document hangs on, and each phase refers back to it.
 </table>
 
 A one-line plot summary to carry with you: **Phase 1 builds the safety net,
-Phase 2 builds the engine, Phases 4-6 wire that engine to the DOM, Phase 7 wraps
+Phase 2 builds the engine, Phases 4–6 wire that engine to the DOM, Phase 7 wraps
 it for lazy delivery, and Phase 8 is the glue that keeps it all from falling
 apart.**
 
@@ -180,10 +180,13 @@ always know which layer a given file belongs to.
 [src/islands/index.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts) ·
 [Architecture](/docs/architecture).
 
-**The shape of the package.** There are four public API layers, each a
-hand-written barrel that re-exports a curated set of names - never `export *`.
-Internal helpers (`src/internal/*`, island scanning, prop parsing) are exported
-by **no** barrel, so they cannot leak into the public surface by accident.
+**The shape of the package.** Three public API layers (`core`, `dom`,
+`islands`) are exposed through four source entry points - the root entry is a
+facade that re-exports the three - plus `domjuggler/standalone`, a single-file
+build of the root barrel for no-bundler pages. All four barrels are
+hand-written and re-export a curated set of names - never `export *`. Internal
+helpers (`src/internal/*`, island scanning, prop parsing) are exported by
+**no** barrel, so they cannot leak into the public surface by accident.
 
 <table>
   <thead>
@@ -198,13 +201,14 @@ by **no** barrel, so they cannot leak into the public surface by accident.
     <tr><td><code>domjuggler/core</code></td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/core/index.ts">src/core/index.ts</a></td><td>reactivity only, DOM-free</td></tr>
     <tr><td><code>domjuggler/dom</code></td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/index.ts">src/dom/index.ts</a></td><td>bindings + <code>enhance</code>/<code>mount</code> + <code>when</code>/<code>each</code></td></tr>
     <tr><td><code>domjuggler/islands</code></td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/islands/index.ts">src/islands/index.ts</a></td><td>the islands runtime</td></tr>
+    <tr><td><code>domjuggler/standalone</code></td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/index.ts">src/index.ts</a> (separate single-file build)</td><td>the same surface as <code>domjuggler</code> for no-bundler pages</td></tr>
   </tbody>
 </table>
 
 **Key questions to answer:**
-- The `exports` map has six keys - the four above plus `./standalone` and
-  `./package.json`. What is `./standalone`, and why does it map to a *different*
-  built file but the *same* types?
+- The `exports` map has six keys - the five above plus `./package.json`. What
+  is `./standalone`, and why does it map to a *different* built file but the
+  *same* types?
 - `src/index.ts` adds zero runtime logic. What is its only job?
 
 *Where it's answered:* the `exports` field in [package.json](https://github.com/domjuggler/domjuggler/blob/main/package.json) and
@@ -239,13 +243,18 @@ regions, `enhance`, islands) hangs its teardown here.
 > The single most important file in the codebase. Understand it first and
 > everything else clicks.
 
-**Read:** [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts) (161 lines - read
+**Read:** [src/internal/owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts) (204 lines - read
 the whole thing).
 
 **The data structure.** An `Owner` is just
-`{ children, cleanups, finalizers, parent, disposed }`
+`{ children, cleanups, finalizers, parent, disposed, parentIndex, childTombstones }`
 ([owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)). Owners form a tree via `parent`
-and `children`; disposing a node disposes its whole subtree. There is one
+and `children`; disposing a node disposes its whole subtree. The last two
+fields are detach bookkeeping: a removed child leaves an `undefined` tombstone
+in its parent's `children` slot instead of splicing the array, and
+`compactChildren()` reclaims slots once tombstones pile up - that is what makes
+disposing one sibling among thousands amortized O(1)
+(locked by [tests/unit/owner-detach.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/owner-detach.test.ts)). There is one
 module-level `currentOwner` ([owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)) - the
 "who owns work created right now" pointer - swapped by `runWithOwner()`
 ([owner.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/owner.ts)). When `effect`/`root`/`enhance`
@@ -450,8 +459,10 @@ This sub-section is *why your updates appear when they do.*
 
   (Event handlers are *not* auto-batched - wrap multi-write handlers in `batch()`.)
 - `flushEffects` ([graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)) drains FIFO and guards
-  runaway loops with `maxUpdateDepth = 1000` ([graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts))
-  → "Reactive update depth exceeded."
+  runaway loops by limiting how many times the **same effect** can run in one
+  flush ([graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)) → "Reactive update depth
+  exceeded." Queue width is deliberately not the limit: thousands of
+  independent effects may legitimately react once to the same write.
 - Re-entrancy guards: a node found `'running'` throws "Circular reactive update
   detected." And `markEffectCheck` has a subtle case
   ([graph.ts](https://github.com/domjuggler/domjuggler/blob/main/src/internal/graph.ts)): an effect that writes a memo it
@@ -484,7 +495,7 @@ This sub-section is *why your updates appear when they do.*
    "Reactive update depth exceeded." fire.
 
 **Verify:** [tests/unit/core-reactivity.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/core-reactivity.test.ts)
-(~500 lines) is the executable spec for this phase - read it. Then `npm run bench`
+(~600 lines) is the executable spec for this phase - read it. Then `npm run bench`
 and connect each benchmark (fan-out, diamonds, batching,
 [bench/core.bench.ts](https://github.com/domjuggler/domjuggler/blob/main/bench/core.bench.ts)) to the code path you just learned.
 
@@ -567,7 +578,7 @@ function:
     </tr>
   </thead>
   <tbody>
-    <tr><td><code>text</code></td><td><code>node.textContent</code></td><td><strong>replace</strong> children with one text node</td><td><code>null</code>/<code>undefined</code> → <code>&#x27;&#x27;</code>, else <code>String()</code></td></tr>
+    <tr><td><code>text</code></td><td><code>node.textContent</code></td><td><strong>replace</strong> children with one text node (none for <code>''</code>)</td><td><code>null</code>/<code>undefined</code> → <code>''</code>, else <code>String()</code></td></tr>
     <tr><td><code>attr</code></td><td><code>setAttribute</code> / <code>removeAttribute</code></td><td>set or remove</td><td><code>false</code>/<code>null</code>/<code>undefined</code> <strong>remove</strong> (ARIA caveat)</td></tr>
     <tr><td><code>prop</code></td><td><code>node[name] = v</code></td><td>raw IDL property assignment</td><td>for <code>value</code>, <code>checked</code>, …; never bind untrusted to sink-like names</td></tr>
     <tr><td><code>classList</code></td><td><code>classList.toggle</code>/<code>remove</code></td><td><strong>controlled patch</strong> - touches only its own keys</td><td>string / array / record</td></tr>
@@ -728,7 +739,7 @@ items" into the minimal-ish set of mounts, moves, and disposes. Walk it slowly:
   <tbody>
     <tr><td>only new remain</td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a></td><td>mount the new rows</td></tr>
     <tr><td>only old remain</td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a></td><td>dispose the leftover rows</td></tr>
-    <tr><td>mixed middle</td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a></td><td>build a <code>key → newIndex</code> map, reuse matches, dispose the rest, create the unmatched, then <strong>place right-to-left</strong> carrying the reference node leftward (<code>refAfter</code>, <a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a>)</td></tr>
+    <tr><td>mixed middle</td><td><a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a></td><td>build a <code>key → newIndex</code> map, reuse matches, create the unmatched, <strong>place right-to-left</strong> carrying the reference node leftward (<code>refAfter</code>, <a href="https://github.com/domjuggler/domjuggler/blob/main/src/dom/each.ts">each.ts</a>), and only then dispose the leftover rows - so a failed render leaves the committed list intact</td></tr>
   </tbody>
 </table>
 
@@ -818,7 +829,7 @@ through five collections ([runtime.ts](https://github.com/domjuggler/domjuggler/
   <tbody>
     <tr><td><code>hydrated</code></td><td><code>Set&lt;Element&gt;</code></td><td>elements whose <code>init</code> completed</td></tr>
     <tr><td><code>active</code></td><td><code>Map&lt;Element, Cleanup&gt;</code></td><td>the cleanup for each live island</td></tr>
-    <tr><td><code>pending</code></td><td><code>Map&lt;Element, Promise&gt;</code></td><td>in-flight hydration (dedups concurrent calls)</td></tr>
+    <tr><td><code>pending</code></td><td><code>Map&lt;Element, HydrationTask&gt;</code> (promise + token)</td><td>the latest hydration task per element - dedups concurrent calls and queues a replacement behind the older generation</td></tr>
     <tr><td><code>scheduled</code></td><td><code>Map&lt;Element, Cleanup&gt;</code></td><td>cancel fn for a deferred (not-yet-fired) activation</td></tr>
     <tr><td><code>tokens</code></td><td><code>Map&lt;Element, number&gt;</code></td><td>monotonic guard to detect <strong>stale async results</strong></td></tr>
   </tbody>
@@ -831,7 +842,10 @@ The flows worth tracing:
   `currentToken`, then re-checks `tokens.get(element) === currentToken`
   **twice** - after `resolve` and after `init` - and if the token moved (element disposed/re-scheduled mid-load) it discards
   *and disposes* the now-stale result. The `finally` block reclaims tokens so failed/no-op
-  hydrations don't slowly retain detached elements.
+  hydrations don't slowly retain detached elements. A replacement task also
+  **waits** for the stale generation's promise and cleanup to settle before
+  running its own `init` - old teardown can never undo the newer instance; the
+  flip side is that a never-settling stale `init` delays its replacement.
 - **The error policy.** Scheduled (`start`/`scan`) failures route to `onError`
   (default `console.error`); a **direct `hydrate()` call rejects to its caller**
   instead ([runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts)). A throwing
@@ -850,7 +864,7 @@ allowlisted. This is the one place island markup can reach a dangerous sink, and
 it ties directly into Phase 8.
 
 **Verify:** [tests/browser/islands.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/islands.browser.test.ts)
-(795 lines - `onError`, all four strategies, retry/disposal robustness) and
+(1,042 lines - `onError`, all four strategies, retry/disposal robustness) and
 [tests/unit/islands-token-leak.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/islands-token-leak.test.ts)
 (proves the token reclamation in that `finally` actually prevents retention).
 

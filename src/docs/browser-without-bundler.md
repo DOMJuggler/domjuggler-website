@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Browser without a bundler"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Getting started
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
@@ -19,24 +19,16 @@ load it; pick by how you want to source the code.
 
 <table>
   <thead>
-    <tr><th>Path</th><th>You write</th><th>Best for</th></tr>
+    <tr>
+      <th>Path</th>
+      <th>You write</th>
+      <th>Best for</th>
+    </tr>
   </thead>
   <tbody>
-    <tr>
-      <td><strong>CDN (esm.sh)</strong></td>
-      <td><code>import … from "https://esm.sh/domjuggler@0.1.0"</code></td>
-      <td>prototypes, demos, quickest start (after publish)</td>
-    </tr>
-    <tr>
-      <td><strong>Self-hosted single file</strong></td>
-      <td><code>import … from "./vendor/domjuggler.js"</code></td>
-      <td>production static sites; works offline, no third party at runtime</td>
-    </tr>
-    <tr>
-      <td><strong>Import map</strong></td>
-      <td><code>import … from "domjuggler"</code> + a map</td>
-      <td>self-hosting while keeping bare <code>"domjuggler"</code> specifiers</td>
-    </tr>
+    <tr><td><strong>CDN (esm.sh)</strong></td><td><code>import … from "https://esm.sh/domjuggler@0.1.0"</code></td><td>prototypes, demos, quickest start (after publish)</td></tr>
+    <tr><td><strong>Self-hosted single file</strong></td><td><code>import … from "./vendor/domjuggler.js"</code></td><td>production static sites; works offline, no third party at runtime</td></tr>
+    <tr><td><strong>Import map</strong></td><td><code>import … from "domjuggler"</code> + a map</td><td>self-hosting while keeping bare <code>"domjuggler"</code> specifiers</td></tr>
   </tbody>
 </table>
 
@@ -44,7 +36,7 @@ All three load the **same public API**. The self-hosted and import-map paths use
 one file - `domjuggler.js` - that contains the entire surface
 (`signal`, `memo`, `effect`, `batch`, `root`, `onCleanup`, `untrack`, `attr`,
 `classList`, `style`, `prop`, `text`, `on`, `enhance`, `mount`, `when`, `each`,
-`createIslandRuntime`). It is about 4 KB gzipped.
+`createIslandRuntime`). It is about 5 KB gzipped.
 
 ## 1. CDN (esm.sh)
 
@@ -62,15 +54,12 @@ specifier:
 
   const [count, setCount] = signal(0);
 
-  const cleanup = enhance(document.querySelector("[data-counter]"), (root) => {
+  enhance(document.querySelector("[data-counter]"), (root) => {
     text(root.querySelector("[data-count]"), count);
     on(root.querySelector("[data-increment]"), "click", () =>
       setCount((n) => n + 1),
     );
   });
-
-  // Before removing or replacing the counter:
-  // cleanup();
 </script>
 ```
 
@@ -119,15 +108,12 @@ curl -fsSL -o vendor/domjuggler.js https://unpkg.com/domjuggler@0.1.0/dist/stand
 
   const [count, setCount] = signal(0);
 
-  const cleanup = enhance(document.querySelector("[data-counter]"), (root) => {
+  enhance(document.querySelector("[data-counter]"), (root) => {
     text(root.querySelector("[data-count]"), count);
     on(root.querySelector("[data-increment]"), "click", () =>
       setCount((n) => n + 1),
     );
   });
-
-  // Before removing or replacing the counter:
-  // cleanup();
 </script>
 ```
 
@@ -190,10 +176,7 @@ a static site point it at URLs:
     },
   });
 
-  const cleanup = runtime.start(document);
-
-  // Before removing scanned island DOM:
-  // cleanup();
+  runtime.start(document);
 </script>
 ```
 
@@ -205,8 +188,14 @@ vendored file, or via the import map:
 import { signal } from "/vendor/domjuggler.js";
 import { mount, on, text } from "/vendor/domjuggler.js";
 
+function readStart(props) {
+  if (!props || typeof props !== "object") return 0;
+  const start = props.start;
+  return typeof start === "number" && Number.isFinite(start) ? start : 0;
+}
+
 export function init(element, props) {
-  const [count, setCount] = signal(props.start ?? 0);
+  const [count, setCount] = signal(readStart(props));
 
   return mount(element, (scope) => {
     const button = document.createElement("button");

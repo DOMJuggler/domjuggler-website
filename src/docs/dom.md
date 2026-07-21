@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -74,7 +74,9 @@ Behavior:
 - creates an owner scope
 - runs setup immediately
 - preserves existing children
-- accepts setup callbacks that return nothing or return a cleanup function
+- accepts synchronous setup callbacks that return nothing or a cleanup function
+- rejects Promise-returning setup callbacks and disposes work created before the
+  promise was returned
 - returns a cleanup function
 
 Inside setup, `text`, `attr`, `prop`, `classList`, `style`, `on`, `effect`, and
@@ -98,7 +100,7 @@ const cleanup = mount(root, (scope) => {
 Behavior:
 
 - clears existing children before setup
-- then behaves like `enhance()`
+- then behaves like `enhance()`, including its synchronous setup boundary
 - cleanup stops future work but does not restore old DOM
 - if setup throws, cleared children are not restored
 
@@ -126,8 +128,10 @@ comes from*, and it has consequences beyond the decision rule.
 `mount()` renders the region from the client:
 
 - it decouples the script from the server markup - the script owns the contents
-- but that region has **no** server-rendered content: it is not crawlable, it is
-  invisible without JavaScript, and it can cause layout shift as it fills in
+- but that region has **no** server-rendered content: it is absent from the
+  initial HTML and not reliably available to crawlers (some execute JavaScript,
+  many do not), it is invisible without JavaScript, and it can cause layout
+  shift as it fills in
 
 The upside of this model, on both sides, is that domjuggler has no virtual-DOM
 hydration-mismatch bug class: `enhance()` reads existing nodes and binds to them
@@ -160,7 +164,8 @@ Notes:
 - outside an owner scope, keep the returned cleanup
 
 `text()` sets the node's text content, replacing **all** existing child nodes
-with a single text node. In an enhance-first page this means `text(el, …)` on an
+with a single text node - except that assigning an empty string leaves no child
+node at all. In an enhance-first page this means `text(el, …)` on an
 element that contains child elements removes them. Target a dedicated text holder
 (for example a `<span>`) when the surrounding markup must be preserved.
 
@@ -216,6 +221,26 @@ Rule of thumb:
 For a button disabled state, prefer `prop(button, "disabled", saving)` unless
 you intentionally need the HTML attribute.
 
+### Function-valued properties
+
+A directly passed function is always treated as a reactive accessor and
+invoked - its return value is what gets assigned. To assign a function itself
+(an event-handler IDL property, a custom-element callback), wrap it in an
+accessor:
+
+```js
+// Wrong intent: calls handleSelect immediately and assigns its return value.
+// prop(picker, "onSelect", handleSelect);
+
+// Assigns handleSelect itself; swap handlers by reading a signal inside.
+prop(picker, "onSelect", () => handleSelect);
+```
+
+For properties whose type can hold a function, the TypeScript signature
+requires this accessor form for the callable members, while the union's
+non-function members stay directly assignable - clearing a handler with
+`prop(picker, "onSelect", null)` still type-checks.
+
 ## `classList(node, value)`
 
 Patches controlled class names while preserving unrelated classes.
@@ -264,6 +289,8 @@ Notes:
 - camelCase names are assigned directly
 - `null` and `undefined` clear a controlled property
 - numeric `0` is set as `"0"`, not cleared
+- string values keep each declaration's priority: `color: red !important`
+  stays important when reapplied (the object form has no priority syntax)
 
 String style values are parsed as CSS declarations on every update, which
 allocates a throwaway element to do the parsing. For styles that change often,
@@ -337,6 +364,12 @@ Behavior:
   leaves the condition unchanged keeps the current branch and its state
 - only the region between the anchors is touched; surrounding markup is left
   alone
+- if the initial branch render throws, its scope and both anchors are removed
+  before the error is rethrown
+- if a later branch render throws, the outgoing branch has already been
+  disposed; the failed incoming scope is rolled back, the region remains empty
+  between its anchors, and the controlling effect stops, so use the returned
+  cleanup and recreate the region before retrying
 - returns a cleanup that disposes the active branch and removes the anchors
 
 Use `options.before` to insert the region before an existing child of `parent`
@@ -375,6 +408,11 @@ Behavior:
   scope's effects, cleanups, and DOM
 - reconciliation uses start/end synchronisation plus a keyed map for the middle;
   it favors correctness and linear common cases over minimal DOM moves
+- row rendering is transactional: an initial failure removes all rows and
+  anchors; a later failure rolls back rows created by that attempt and keeps the
+  previously committed list
+- an error during a reactive update still stops the controlling effect; use the
+  returned cleanup and recreate the region before retrying
 - returns a cleanup that disposes every row and removes the anchors
 
 Use `options.before` to insert the list before an existing child of `parent`.

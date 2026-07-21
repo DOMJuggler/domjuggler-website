@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "TypeScript"
-publicationDate: "2026-07-02"
+publicationDate: "2026-07-21"
 tags:
   - Guides
 excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, why on() hands you a base Event, and how to type island props safely."
@@ -24,7 +24,8 @@ type islands safely.
 
 There is no `@types/domjuggler` - the types come from the package itself. Every
 entry point (`domjuggler`, `domjuggler/core`, `domjuggler/dom`,
-`domjuggler/islands`) has a matching `.d.ts` wired through the package's
+`domjuggler/islands`, and `domjuggler/standalone`, which shares the root
+entry's declarations) has a matching `.d.ts` wired through the package's
 `exports` map, so imports resolve their types automatically:
 
 ```ts
@@ -121,6 +122,30 @@ effect(() => {
 });
 ```
 
+Ownership callbacks are synchronous. Direct async callbacks passed to
+`effect()`, `root()`, `enhance()`, or `mount()` are type errors:
+
+```ts
+// Error: an effect cannot track reads or own cleanup after await.
+effect(async () => {
+  await loadData();
+});
+```
+
+The compiler reports this rejection as a generic assignability error rather
+than a custom message. If you see the following diagnostic on one of these
+four calls, the cause is an async (or otherwise Promise-returning) callback:
+
+```text
+error TS2345: Argument of type '() => Promise<void>' is not assignable to
+parameter of type 'never'.
+```
+
+TypeScript intentionally allows an async function to be assigned to a
+`() => void` variable. That indirection can hide the promise from static
+checking, so the runtime also rejects PromiseLike results and disposes work
+created synchronously before the callback returned.
+
 ## DOM Bindings
 
 The bindings split into two groups by how strict their value type is.
@@ -129,7 +154,7 @@ The bindings split into two groups by how strict their value type is.
 you give them, so they are deliberately permissive:
 
 ```ts
-text(node, () => count());            // any value; coerced to a string
+text(node, () => count());                 // any value; coerced to a string
 attr(node, "aria-expanded", () => open()); // any value; coerced
 ```
 
@@ -252,8 +277,8 @@ export const init: IslandInit = (element, props) => {
 ```
 
 On the host side, `createIslandRuntime` is generic over `Props`, and the module
-each island resolves to is an `IslandModuleLike<Props>` - now that the type is a
-public export, you can name it directly to type an allowlist map:
+each island resolves to is an `IslandModuleLike<Props>` - you can name that type
+directly to type an allowlist map:
 
 ```ts
 import { createIslandRuntime } from "domjuggler";
@@ -295,9 +320,10 @@ Every public type, by entry point:
   `IslandRuntimeOptions<Props>`
 
 The root `domjuggler` entry re-exports all of them alongside the runtime
-functions.
+functions, and `domjuggler/standalone` ships the same surface - its
+declarations are the root entry's.
 
 Read next:
 
-- [API reference](/docs/api)
+- [API Reference](/docs/api)
 - [Islands](/docs/islands)

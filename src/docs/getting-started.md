@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Getting started"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Getting started
 excerpt: "Install domjuggler, enhance your first element, and wire up reactive state with signals and effects."
@@ -26,13 +26,7 @@ The main decision:
 
 ## Install And Import
 
-Install from npm:
-
-```bash
-npm install domjuggler
-```
-
-Then import from the layer you need:
+After installation, import from the layer you need:
 
 ```js
 import { signal } from "domjuggler/core";
@@ -230,8 +224,14 @@ Island module:
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
+function readStart(props) {
+  if (!props || typeof props !== "object") return 0;
+  const start = props.start;
+  return typeof start === "number" && Number.isFinite(start) ? start : 0;
+}
+
 export function init(element, props) {
-  const [count, setCount] = signal(props.start ?? 0);
+  const [count, setCount] = signal(readStart(props));
 
   // element is the island's own element, handed to init() by the runtime.
   return mount(element, (scope) => {

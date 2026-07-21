@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Overview"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Getting started
 excerpt: "domjuggler is a tiny, fine-grained reactive library for enhancing server-rendered HTML - no bundler, no framework."
@@ -34,11 +34,13 @@ JavaScript-owned single-page app when you want one.
 - [Recipes](/docs/recipes) shows common user-facing patterns:
   counters, toggles, forms, delegated events, standalone bindings, shared state,
   and rescanning inserted HTML.
+- [TypeScript](/docs/typescript) covers typing signals, bindings, and island
+  props - the types ship with the package, so no `@types` install is needed.
 - [API Reference](/docs/api) lists every public function and type.
 - [Architecture](/docs/architecture) explains package boundaries and internal
   design choices.
-- [Technical Tutorial](/docs/technical-tutorial) is the mental model - how
-  signals, scopes, bindings, and islands fit together.
+- [Technical Reading Path](/docs/technical-tutorial) points maintainers through
+  the codebase in a sensible order.
 - [Technical Deep Dive](/docs/technical-deep-dive) keeps the longer source-tree
   walkthrough.
 - [Code Tour](/docs/code-tour) is a hands-on, foundation-first curriculum for

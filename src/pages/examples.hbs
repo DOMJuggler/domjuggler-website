@@ -249,14 +249,21 @@ root(() =&gt; {
 &lt;/section&gt;</code></pre>
             <p class="code-pair__label">Island module - /assets/js/islands/counter.js (shown in full)</p>
             <pre><code class="language-js">// The runtime calls init(element, props) when this island ACTIVATES. The timing
-// comes from data-client (here "visible" - on scroll into view); props is parsed
-// from data-props. Returning enhance()'s cleanup hands ownership to the runtime.
+// comes from data-client (here "visible" - on scroll into view); props comes
+// from data-props JSON, which can be ANY JSON value - validate before reading.
+// Returning enhance()'s cleanup hands ownership to the runtime.
 import { enhance, signal, text, on } from "domjuggler";
 
-export function init(el, props = {}) {
+function readStart(props) {
+  if (!props || typeof props !== "object") return 0;
+  const start = props.start;
+  return typeof start === "number" &amp;&amp; Number.isFinite(start) ? start : 0;
+}
+
+export function init(el, props) {
   // enhance() owns every binding + listener inside it - torn down on cleanup.
   return enhance(el, (scope) =&gt; {
-    const start = Number.isFinite(+props.start) ? +props.start : 0; // from data-props
+    const start = readStart(props); // from data-props
     const [count, setCount] = signal(start);
 
     const output = scope.querySelector("[data-js-count]");

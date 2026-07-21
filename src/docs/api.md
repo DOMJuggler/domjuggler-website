@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "API reference"
-publicationDate: "2026-06-10"
+publicationDate: "2026-07-21"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -21,6 +21,8 @@ Entry points:
 - `domjuggler/core`
 - `domjuggler/dom`
 - `domjuggler/islands`
+- `domjuggler/standalone` - the same public surface as `domjuggler`, packaged
+  as one self-contained file for use without a bundler
 
 The root entry re-exports the public APIs from the three layer entries.
 
@@ -64,7 +66,7 @@ Behavior:
 
 - runs on first read
 - caches the result
-- tracks dependencies
+- tracks dependencies synchronously; reads after an `await` are not tracked
 - recomputes when needed
 - equal output avoids unnecessary downstream work
 
@@ -84,6 +86,8 @@ Behavior:
 - reruns are queued and deduplicated
 - cleanups run before rerun and on disposal
 - returned cleanup functions and `onCleanup()` registrations are both owned
+- the callback must be synchronous; Promise-returning callbacks are rejected
+- an error from the body or an upstream memo disposes the effect and its cleanup
 
 ### `batch(fn)`
 
@@ -96,6 +100,9 @@ batch(() => {
 });
 ```
 
+The batch window ends when the callback returns; writes after an `await` are
+not batched.
+
 ### `untrack(fn)`
 
 Runs a function without dependency collection.
@@ -103,6 +110,8 @@ Runs a function without dependency collection.
 ```js
 const value = untrack(() => count());
 ```
+
+The no-tracking window ends when the callback returns.
 
 ### `root(fn)`
 
@@ -114,6 +123,8 @@ const cleanup = root((dispose) => {
   return dispose;
 });
 ```
+
+The callback must be synchronous; Promise-returning callbacks are rejected.
 
 ### `onCleanup(cleanup)`
 
@@ -156,6 +167,7 @@ Behavior:
 - preserves existing children
 - runs setup immediately
 - setup may return nothing or a cleanup function
+- setup must be synchronous; Promise-returning callbacks are rejected
 - returns an idempotent cleanup
 - owned bindings, effects, listeners, and cleanup registrations are disposed
   when cleanup is called
@@ -178,7 +190,7 @@ const cleanup = mount(root, (scope) => {
 Behavior:
 
 - clears existing children before setup
-- then behaves like `enhance()`
+- then behaves like `enhance()`, including its synchronous setup boundary
 - does not restore old children on cleanup
 - does not restore old children if setup throws
 
@@ -228,6 +240,12 @@ prop(checkbox, "checked", checked);
 
 Use for live DOM state such as form control values and booleans.
 
+A directly passed function is treated as a reactive accessor and invoked; to
+assign a function value, use the accessor form `prop(node, "onSelect", () =>
+handler)`. Function-typed properties require that form at the type level for
+their callable members; non-function members such as `null` remain directly
+assignable.
+
 ### `classList(node, value)`
 
 Patches controlled class names.
@@ -269,6 +287,7 @@ Behavior:
 - missing controlled properties are cleared on later updates
 - custom properties and kebab-case names use `setProperty`
 - camelCase names are assigned directly
+- string declarations keep their `!important` priority when reapplied
 - `null` and `undefined` clear a property
 
 ### `on(target, type, handler, options?)`
@@ -302,6 +321,10 @@ Behavior:
 - re-renders only when the boolean flips; the active branch runs in its own
   owner scope and is disposed on swap
 - `options.before` inserts the region before an existing child of `parent`
+- an initial render failure disposes its branch scope and removes both anchors
+  before rethrowing
+- a later branch-render failure leaves the region empty between its anchors and
+  stops the controlling effect; dispose and recreate the region before retrying
 - returns a cleanup that disposes the active branch and removes the anchors
 
 ### `each(parent, list, key, render, options?)`
@@ -323,6 +346,10 @@ Behavior:
 - reconciles by `key`: persistent keys keep their DOM (moved as needed), new
   keys mount in list order, removed keys dispose their owner scope
 - `options.before` inserts the list before an existing child of `parent`
+- row-render failures roll back new rows; initial failure also removes the
+  anchors, while update failure preserves the previously committed rows
+- a failed reactive update stops the controlling effect; dispose and recreate
+  the region before retrying
 - returns a cleanup that disposes every row and removes the anchors
 
 ### DOM Types
@@ -376,6 +403,11 @@ Behavior:
 - `destroy()` disposes everything tracked by that runtime
 - failed direct `hydrate()` calls can be retried
 - cleanup returned from island `init()` is owned by the runtime
+- scan/start cleanup handles cannot dispose a newer island generation
+- replacement init waits for a disposed async init and its stale cleanup to
+  settle; a never-settling init therefore delays the replacement
+- a missing `data-client` defaults to `load`; an empty or unrecognized value is
+  reported through `onError` and leaves the island inactive (fail closed)
 
 ### Runtime Options
 

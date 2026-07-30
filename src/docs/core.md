@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Core reactivity"
-publicationDate: "2026-07-21"
+publicationDate: "2026-07-30"
 tags:
   - Concepts
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
@@ -204,7 +204,9 @@ cleanup();
 
 Use `root()` when you need owner-managed cleanup without `enhance()` or
 `mount()`. The setup callback is synchronous; Promise-returning callbacks are
-rejected because owner context cannot cross an `await`.
+rejected because owner context cannot cross an `await`. Calling `dispose` closes
+the owner immediately; creating a nested root, effect, memo, or cleanup afterward
+throws rather than leaving detached work behind.
 
 ## `onCleanup(cleanup)`
 

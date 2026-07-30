@@ -6,7 +6,8 @@
 // can be ANY JSON value - validate it before reading fields.
 //
 // Returning the cleanup from enhance() hands ownership to the runtime, which
-// calls it on runtime.destroy().
+// calls it on runtime.destroy(). init() may also return null/undefined when no
+// cleanup is needed; any other return value is a hydration failure.
 
 import { enhance, signal, text, on } from "domjuggler";
 

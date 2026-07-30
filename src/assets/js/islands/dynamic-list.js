@@ -2,6 +2,8 @@
 //
 // each(parent, list, key, render) reconciles the list by KEY (here item.id, not
 // the array index), so each row keeps its own DOM across add / remove / reorder.
+// Keys must be unique; a duplicate throws before reconciliation changes the
+// committed DOM.
 // Everything created inside a row's render - including its "Remove" listener -
 // is owned by that row's scope and torn down when the row leaves the list.
 

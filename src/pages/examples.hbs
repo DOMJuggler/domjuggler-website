@@ -33,7 +33,7 @@
       <div class="callout callout--tip">
         <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
         <div class="callout__body">
-          <p><strong>Cleanup and <code>root()</code>, in one breath.</strong> <code>enhance()</code>, <code>mount()</code>, and <code>root()</code> each return a cleanup function and own everything created inside them - bindings, listeners, effects. Inside one of those scopes you don't clean up by hand; call the returned cleanup only before you remove that DOM. Use <code>onCleanup()</code> for resources domjuggler didn't create (timers, observers, sockets). Reach for <code>root()</code> only when reactive work isn't already inside <code>enhance()</code> or <code>mount()</code>.</p>
+          <p><strong>Cleanup and <code>root()</code>, in one breath.</strong> <code>enhance()</code> and <code>mount()</code> return cleanup functions; <code>root()</code> gives its setup callback a <code>dispose</code> function and returns whatever setup returns. All three own the bindings, listeners, effects, and nested scopes created inside them. Keep a handle when you need early disposal or must remove standalone DOM; use <code>onCleanup()</code> for resources domjuggler did not create (timers, observers, sockets). Reach for <code>root()</code> only when reactive work is not already inside <code>enhance()</code> or <code>mount()</code>.</p>
         </div>
       </div>
 
@@ -172,8 +172,9 @@ const dispose = root((dispose) =&gt; {
         <p class="section__lead">
           Islands use the same domjuggler APIs, but the page first starts an
           island runtime. The runtime scans HTML markers, imports modules from
-          an allowlist, calls each module's <code>init()</code>, and owns the
-          cleanup returned by that module.
+          an allowlist, calls each module's <code>init()</code>, and owns a valid
+          cleanup returned by that module. An island may instead return
+          <code>null</code> or <code>undefined</code> when no cleanup is needed.
         </p>
       </div>
 
@@ -206,6 +207,7 @@ root(() =&gt; {
       if (!load) throw new Error("Unknown island: " + name);
       return load();
     },
+    // Scheduled start()/scan() failures arrive here; direct hydrate() rejects.
     onError: (error, element, name) =&gt; {
       console.error("[island:" + (name ?? "?") + "]", error);
     },
@@ -251,7 +253,8 @@ root(() =&gt; {
             <pre><code class="language-js">// The runtime calls init(element, props) when this island ACTIVATES. The timing
 // comes from data-client (here "visible" - on scroll into view); props comes
 // from data-props JSON, which can be ANY JSON value - validate before reading.
-// Returning enhance()'s cleanup hands ownership to the runtime.
+// Returning enhance()'s cleanup hands ownership to the runtime. init() may
+// also return null/undefined; any other value is a hydration failure.
 import { enhance, signal, text, on } from "domjuggler";
 
 function readStart(props) {
@@ -366,8 +369,9 @@ export function init(el) {
 &lt;/section&gt;</code></pre>
             <p class="code-pair__label">Island module - /assets/js/islands/dynamic-list.js (shown in full)</p>
             <pre><code class="language-js">// each(parent, list, key, render) reconciles by KEY (here item.id, not the array
-// index), so each row keeps its DOM across add / remove / reorder. A row's
-// "Remove" listener is owned by that row and torn down when the row leaves.
+// index), so each row keeps its DOM across add / remove / reorder. Keys must be
+// unique; a duplicate throws before reconciliation changes the committed DOM.
+// A row's "Remove" listener is owned by that row and torn down when it leaves.
 import { enhance, signal, each, when, on } from "domjuggler";
 
 export function init(el) {

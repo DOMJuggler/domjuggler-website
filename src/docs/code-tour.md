@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Code tour"
-publicationDate: "2026-07-21"
+publicationDate: "2026-07-30"
 tags:
   - Internals
 excerpt: "A hands-on, foundation-first curriculum for reading the whole domjuggler source - each phase pairs a file with a trace, an experiment, and the test that locks it in."
@@ -304,8 +304,9 @@ can trigger more reactive work - no resurrection mid-teardown.
   cleanup doing `throw undefined` still rethrows instead of being read as "no
   error." **Remember this pattern**; Phase 8 shows it reused in five places.
 
-**Trace:** `createOwner(parent)` → skips a disposed parent, pushes itself into
-`parent.children`. Then `disposeOwner(parent)` → `disposeChildren` → recursive
+**Trace:** `createOwner(parent)` → rejects a disposed non-null parent; otherwise
+it pushes itself into `parent.children` (`createOwner(null)` deliberately creates
+a detached root). Then `disposeOwner(parent)` → `disposeChildren` → recursive
 `disposeOwner(child)`. Follow how one dispose at the top cascades through the
 whole subtree.
 
@@ -655,8 +656,9 @@ leaking even if a cleanup throws?** And how does the same primitive express both
 **Trace (the enhancement call flow, end to end - this stitches four phases
 together):** `enhance(el, setup)` → `root()` creates an owner (P1) → `setup` runs
 under that owner → `on()`/`text()` register cleanups/effects on it (P4) →
-returned cleanup → `runAll([cleanup, dispose])` → `disposeOwner` cascades (P1) →
-each binding's effect leaves the graph (P2).
+setup cleanup is owner-registered through an exactly-once wrapper → explicit
+cleanup runs `runAll([cleanupOnce, dispose])` or enclosing disposal cascades
+through `disposeOwner` (P1) → each binding's effect leaves the graph (P2).
 
 **Verify:** [tests/browser/smoke.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/smoke.browser.test.ts)
 for the happy path; the `binding lifecycle leaks` / `mount replacement leaks`
@@ -853,7 +855,9 @@ The flows worth tracing:
   not a scan-wide crash (handled in `schedule`).
 - **`normalizeIslandInit`** ([runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts))
   accepts `{ init }`, `{ default: fn }`, and `{ default: { init } }` - flexible
-  module shapes, so the runtime doesn't care how an island was authored.
+  module shapes, so the runtime doesn't care how an island was authored. The
+  resulting `init` may return cleanup, `null`, or `undefined`; other values fail
+  hydration through the direct/scheduled error policy above.
 - **`destroy`** ([runtime.ts](https://github.com/domjuggler/domjuggler/blob/main/src/islands/runtime.ts)) disposes the
   *union* of every tracked element, best-effort (Phase 1 again).
 
@@ -864,7 +868,8 @@ allowlisted. This is the one place island markup can reach a dangerous sink, and
 it ties directly into Phase 8.
 
 **Verify:** [tests/browser/islands.browser.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/browser/islands.browser.test.ts)
-(1,042 lines - `onError`, all four strategies, retry/disposal robustness) and
+(covers `onError`, all four strategies, module and prop defaults, cross-realm
+discovery, and retry/disposal robustness) and
 [tests/unit/islands-token-leak.test.ts](https://github.com/domjuggler/domjuggler/blob/main/tests/unit/islands-token-leak.test.ts)
 (proves the token reclamation in that `finally` actually prevents retention).
 

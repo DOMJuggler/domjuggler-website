@@ -130,7 +130,7 @@ const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h6M16 12h6M12 2v6M12 16v6"/><circle cx="12" cy="12" r="3"/></svg></span>
           <h3 class="feature-card__title">Islands, on demand</h3>
-          <p class="feature-card__text">Hydrate interactive regions on <code>visible</code>, <code>idle</code>, or <code>media</code> - ship interactivity only where and when it's needed.</p>
+          <p class="feature-card__text">Hydrate interactive regions on <code>load</code>, <code>visible</code>, <code>idle</code>, or <code>media</code> - ship interactivity only where and when it's needed.</p>
         </article>
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>
@@ -140,7 +140,7 @@ const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
           <h3 class="feature-card__title">Automatic cleanup</h3>
-          <p class="feature-card__text">Every effect, listener, and observer is owned by a scope and torn down with it. Leak-free by construction.</p>
+          <p class="feature-card__text">Effects and listeners created inside a scope are owned automatically. Register observers and other resources with <code>onCleanup()</code>, then dispose the whole tree at once.</p>
         </article>
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>

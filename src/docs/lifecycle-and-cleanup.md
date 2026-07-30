@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Lifecycle & cleanup"
-publicationDate: "2026-07-21"
+publicationDate: "2026-07-30"
 tags:
   - Concepts
 excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
@@ -27,7 +27,8 @@ larger widgets.
 2. If DOM can be removed or replaced later, keep and call the cleanup returned
    by `enhance()` or `mount()` before removing that DOM.
 3. Inside `enhance()`, `mount()`, or `root()`, DOM bindings and `on()` are
-   owned automatically.
+   owned automatically. Nested `enhance()` / `mount()` scopes and their
+   setup-returned cleanups are owned too.
 4. For timers, observers, subscriptions, sockets, or anything else the library
    did not create, register cleanup with `onCleanup()`.
 5. Cleanups are safe to call more than once.
@@ -102,6 +103,7 @@ immediately; an `init()` promise that never settles also delays its replacement.
     </tr>
   </thead>
   <tbody>
+    <tr><td><code>enhance()</code> / <code>mount()</code></td><td>scope and setup-returned cleanup are owned</td><td>keep returned cleanup</td></tr>
     <tr><td><code>text(node, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
     <tr><td><code>attr(node, name, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
     <tr><td><code>prop(node, name, accessor)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
@@ -185,6 +187,12 @@ cleanup();
 
 Inside the `enhance()` callback, the bindings and listener are registered with
 the enhancement scope. You do not need to return each cleanup manually.
+
+An `enhance()` or `mount()` created synchronously inside another owner becomes
+a child scope. Disposing the enclosing scope disposes that child and any cleanup
+returned directly by its setup. You may still keep the nested handle when the
+child needs to be disposed earlier; calling it before or after parent disposal
+remains safe and does not run setup cleanup twice.
 
 ## Mount Owned DOM
 

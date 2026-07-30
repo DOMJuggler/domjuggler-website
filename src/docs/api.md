@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "API reference"
-publicationDate: "2026-07-21"
+publicationDate: "2026-07-30"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -125,6 +125,7 @@ const cleanup = root((dispose) => {
 ```
 
 The callback must be synchronous; Promise-returning callbacks are rejected.
+Calling `dispose` closes the owner immediately; later owned work throws.
 
 ### `onCleanup(cleanup)`
 
@@ -169,9 +170,11 @@ Behavior:
 - setup may return nothing or a cleanup function
 - setup must be synchronous; Promise-returning callbacks are rejected
 - returns an idempotent cleanup
-- owned bindings, effects, listeners, and cleanup registrations are disposed
-  when cleanup is called
-- setup cleanup runs before owner disposal
+- owned bindings, effects, listeners, nested scopes, and cleanup registrations
+  are disposed when cleanup is called or an enclosing owner disposes the scope
+- setup-returned cleanup is scope-owned and runs at most once across explicit
+  and enclosing-owner disposal
+- calling the returned cleanup runs setup cleanup before owner disposal
 - owner disposal still runs if setup cleanup throws
 
 ### `mount(root, setup)`
@@ -286,6 +289,8 @@ Behavior:
 - unrelated inline styles are preserved
 - missing controlled properties are cleared on later updates
 - custom properties and kebab-case names use `setProperty`
+- numeric values are stringified as-is; units are not inferred, so length
+  properties need strings such as `"14px"`
 - camelCase names are assigned directly
 - string declarations keep their `!important` priority when reapplied
 - `null` and `undefined` clear a property
@@ -341,8 +346,8 @@ Behavior:
 - inserts paired comment anchors into `parent`
 - renders one scope per item; `render(item, index, key)` returns a node,
   fragment, readonly node array, or nothing
-- `key` must be unique within the list; duplicate keys produce undefined
-  reconciliation
+- `key` must be unique within the list; a duplicate key throws before
+  reconciliation changes the committed rows
 - reconciles by `key`: persistent keys keep their DOM (moved as needed), new
   keys mount in list order, removed keys dispose their owner scope
 - `options.before` inserts the list before an existing child of `parent`
@@ -402,12 +407,16 @@ Behavior:
 - `start()` and `scan()` return cleanup for discovered islands
 - `destroy()` disposes everything tracked by that runtime
 - failed direct `hydrate()` calls can be retried
-- cleanup returned from island `init()` is owned by the runtime
+- `init()` must return a cleanup function, `null`, or `undefined`; nullish
+  values mean no cleanup, while other values fail hydration
 - scan/start cleanup handles cannot dispose a newer island generation
 - replacement init waits for a disposed async init and its stale cleanup to
   settle; a never-settling init therefore delays the replacement
 - a missing `data-client` defaults to `load`; an empty or unrecognized value is
   reported through `onError` and leaves the island inactive (fail closed)
+- a missing or empty island name is a hydration failure; scheduled paths report
+  it through `onError`, while direct `hydrate(element)` calls reject
+- a resolved module without a supported `init` export fails in the same way
 
 ### Runtime Options
 
@@ -418,10 +427,11 @@ Behavior:
 - `getStrategy(element)`
 - `getMediaQuery(element)`
 - `onError(error, element, name)` - reports scheduled background hydration
-  failures; defaults to `console.error`. Direct `hydrate()` failures reject to
-  the caller instead. The handler must not throw - depending on the failure it
-  may run synchronously during scheduling or from a promise continuation, and an
-  exception from it is not caught.
+  failures, including missing names, unsupported module shapes, and invalid
+  `init()` cleanup returns; defaults to `console.error`. Direct `hydrate()`
+  failures reject to the caller instead. The handler must not throw - depending
+  on the failure it may run synchronously during scheduling or from a promise
+  continuation, and an exception from it is not caught.
 
 ### Island Module Shapes
 
@@ -438,6 +448,9 @@ export default function init(element, props) {}
 ```js
 export default { init(element, props) {} };
 ```
+
+Any other resolved value is an unsupported module shape and causes hydration to
+fail visibly rather than leaving the island silently inactive.
 
 ### Islands Types
 

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-07-21"
+publicationDate: "2026-07-30"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -77,10 +77,13 @@ Behavior:
 - accepts synchronous setup callbacks that return nothing or a cleanup function
 - rejects Promise-returning setup callbacks and disposes work created before the
   promise was returned
-- returns a cleanup function
+- the setup-returned cleanup belongs to the created scope, including when a
+  nested scope is disposed through an enclosing owner
+- returns an idempotent cleanup that runs setup cleanup before owner disposal
 
 Inside setup, `text`, `attr`, `prop`, `classList`, `style`, `on`, `effect`, and
-`onCleanup` are owned by the enhancement scope.
+`onCleanup` are owned by the enhancement scope. An `enhance()` or `mount()`
+created synchronously inside setup is owned as a child scope too.
 
 ## `mount(root, setup)`
 
@@ -288,6 +291,9 @@ Notes:
 - custom properties and kebab-case names use `setProperty`
 - camelCase names are assigned directly
 - `null` and `undefined` clear a controlled property
+- numeric values are stringified as-is; units are not inferred, so use a string
+  such as `"14px"` for a length property (unitless properties such as
+  `opacity` may use numbers)
 - numeric `0` is set as `"0"`, not cleared
 - string values keep each declaration's priority: `color: red !important`
   stays important when reapplied (the object form has no priority syntax)
@@ -399,7 +405,7 @@ Behavior:
 
 - `list` may be a static array or a reactive accessor
 - `key(item, index)` gives each item a stable identity; keys must be unique
-  within the list, as duplicate keys produce undefined reconciliation
+  within the list, and a duplicate throws before reconciliation changes the DOM
 - `render(item, index, key)` returns a `Node`, a `DocumentFragment`, a readonly
   array of nodes, or nothing, and runs once per key in list order
 - identity comes from `key`, so a row survives reorders rather than being

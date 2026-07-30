@@ -7,8 +7,8 @@ function initEnhanceCounter() {
   const el = document.querySelector("[data-example-enhance-counter]");
   if (!el) return;
 
-  // enhance() owns every binding and listener created inside it, so there is
-  // nothing to clean up by hand while the element stays on the page.
+  // enhance() owns every binding and listener created inside it. Because this
+  // scope is nested under the page root, enclosing disposal owns it too.
   enhance(el, (scope) => {
     const output = scope.querySelector("[data-example-count]");
     const increment = scope.querySelector("[data-example-inc]");

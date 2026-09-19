@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "TypeScript"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Guides
 excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, why on() hands you a base Event, and how to type island props safely."
@@ -28,7 +28,7 @@ entry point (`domjuggler`, `domjuggler/core`, `domjuggler/dom`,
 entry's declarations) has a matching `.d.ts` wired through the package's
 `exports` map, so imports resolve their types automatically:
 
-```ts
+```ts verify
 import { signal, enhance, on, text } from "domjuggler";
 import type { Accessor, Setter, IslandInit } from "domjuggler";
 ```
@@ -154,9 +154,15 @@ The bindings split into two groups by how strict their value type is.
 you give them, so they are deliberately permissive:
 
 ```ts
-text(node, () => count());                 // any value; coerced to a string
-attr(node, "aria-expanded", () => open()); // any value; coerced
+text(node, () => count());                     // any value; coerced to a string
+attr(node, "aria-expanded", () => String(open())); // any value; coerced
 ```
+
+That permissiveness is why the compiler cannot help you here. `attr()` removes
+an attribute for `null`, `undefined`, and `false`, so passing the boolean
+directly would *delete* `aria-expanded` when closed instead of writing
+`"false"` - a type-correct call with the wrong ARIA semantics. Wrap the boolean
+in `String()`, as the [DOM guide](/docs/dom#attrnode-name-value) does.
 
 `prop()` is the type-safe one. It is generic over the element and the property
 name, so the key is checked against the element and the value must match that
@@ -166,47 +172,57 @@ property's type:
 const input = document.querySelector<HTMLInputElement>("#email")!;
 
 prop(input, "disabled", saving);      // value must be MaybeAccessor<boolean>
-prop(input, "value", () => text());   // value must resolve to a string
+prop(input, "value", () => email());  // value must resolve to a string
 // prop(input, "disabled", () => "x"); // ✗ string is not assignable to boolean
 // prop(input, "nope", true);          // ✗ "nope" is not a property of HTMLInputElement
 ```
 
 `classList()` takes a `ClassListValue` (a class string, a `readonly string[]`,
-or a `Record<string, boolean>` map) and `style()` takes a `StyleValue` (a CSS
-string or a `Record<string, string | number | null | undefined>`):
+or a `Record<string, boolean>` map) and `style()` takes a `StyleValue`
+(`Record<string, string | number | null | undefined>`):
 
 ```ts
 classList(panel, () => ({ "is-open": open(), "is-busy": saving() }));
 style(panel, () => ({ opacity: open() ? 1 : 0, "--gap": "8px" }));
 ```
 
-## Events Give You A Base Event
+## Events Infer Native Event Types
 
-`on(target, type, handler)` is not typed by event name: `type` is a `string` and
-the handler receives a plain `Event`, not a narrowed `MouseEvent` or
-`InputEvent`. This keeps `on()` a thin wrapper over `addEventListener`, but it
-means you narrow the parts you need yourself.
+`on(target, type, handler)` maps native event names through the target's DOM
+event map. A button `click` receives `MouseEvent`, an input `keydown`
+receives `KeyboardEvent`, and `window` / `document` use their own maps.
+Function listeners also infer `this` as the target:
 
-The cleanest approach is to read typed state from the element you already have in
-scope, rather than from `event.target` (which is `EventTarget | null`):
+```ts verify
+import { on } from "domjuggler/dom";
 
-```ts
-const field = document.querySelector<HTMLInputElement>("#name")!;
+const button = document.createElement("button");
+const input = document.createElement("input");
 
-on(field, "input", () => setName(field.value)); // field is HTMLInputElement
+on(button, "click", function (event) {
+  const mouse: MouseEvent = event;
+  const target: HTMLButtonElement = this;
+  console.log(mouse.type, target.disabled);
+});
 
-on(button, "click", (event) => {
-  event.preventDefault();       // Event members are available
-  setCount((n) => n + 1);
+on(input, "keydown", (event) => {
+  const keyboard: KeyboardEvent = event;
+  console.log(keyboard.key);
 });
 ```
 
-When you do need something off the event, narrow explicitly with
-`currentTarget` (the element the listener is attached to):
+Arbitrary event names and targets known only as `EventTarget` intentionally
+fall back to the base `Event`. Narrow or type your custom event explicitly
+when you need its payload. As with the platform API, `event.target` and
+`event.currentTarget` retain their standard broad DOM types, so reading the
+already-typed element in scope is often simplest:
 
-```ts
-on(field, "input", (event) => {
-  setName((event.currentTarget as HTMLInputElement).value);
+```ts verify
+import { on } from "domjuggler/dom";
+
+const field = document.createElement("input");
+on(field, "input", () => {
+  console.log(field.value);
 });
 ```
 
@@ -226,9 +242,9 @@ each(
   list,
   todos,               // readonly Todo[]
   (todo) => todo.id,   // Key inferred as number
-  (todo) => {          // todo: Todo
+  (todo, index) => {   // todo: Accessor<Todo>; index: Accessor<number>
     const li = document.createElement("li");
-    li.textContent = todo.label;
+    text(li, () => `${index() + 1}. ${todo().label}`);
     return li;         // Node satisfies DomContent
   },
 );
@@ -238,18 +254,50 @@ each(
 condition (any truthy/falsy value) and `render`/`fallback` functions that also
 return `DomContent`.
 
+A builder may also simply not return, which is how you render nothing:
+
+```ts
+function renderNothing() {}   // inferred return type: void
+
+when(panel, open, renderNothing);
+```
+
+`DomContent` alone would reject that, because a declared function with no
+`return` infers `void` rather than `undefined`. Both operators therefore accept
+`DomContentResult` - `DomContent | void` - in every builder position. Use
+`DomContent` to annotate the content a builder *produces*, and
+`DomContentResult` only when you annotate the builder itself:
+
+```ts
+const empty: DomContentResult = undefined;
+const build: () => DomContentResult = renderNothing;
+```
+
+Widening applies to the return position only - region rendering stays
+synchronous. A builder whose type says it returns a Promise is rejected at
+compile time. One hidden behind a `() => void` annotation cannot be, because
+an `async` function is assignable to that type, so the runtime rejects it
+instead - with a `TypeError` naming the cause, and its rejection observed so it
+does not also escape as an unhandled one:
+
+```ts
+const builder: () => void = async () => { /* ... */ };
+
+when(panel, open, builder);   // compiles, then throws at render time
+```
+
 ## Typing Islands
 
 Islands are where types earn their keep, because the props come from a
 `data-props` attribute as JSON. The runtime types them as `unknown` on purpose -
 you should **validate** that untrusted input, not cast it.
 
-`IslandInit<Props>` is the signature an island module's `init` must satisfy. It
-may return a cleanup function synchronously or asynchronously; `null` and
-`undefined` both mean no cleanup. Leaving `Props` as its default means `props` is
-`unknown`:
+`IslandInit<Props>` is the signature an island module's synchronous `init` must
+satisfy. It may return a cleanup function, `null`, or `undefined`. Start async
+work inside `init()` and cancel it from that cleanup. Leaving `Props` as its
+default means `props` is `unknown`:
 
-```ts
+```ts verify
 import { enhance, signal, text, on } from "domjuggler";
 import type { IslandInit } from "domjuggler";
 
@@ -279,8 +327,48 @@ export const init: IslandInit = (element, props) => {
 ```
 
 On the host side, `createIslandRuntime` is generic over `Props`, and the module
-each island resolves to is an `IslandModuleLike<Props>` - you can name that type
-directly to type an allowlist map:
+each island resolves to is an `IslandModuleLike<Props>`. The default is
+`unknown`. If you choose a concrete `Props`, `getProps` becomes required so the
+type cannot promise validation that the runtime never performed. TypeScript does
+not infer `Props` from `getProps` alone; provide the explicit type argument, as
+shown below, to connect the validator's result to resolved island modules. You
+can name `IslandModuleLike` directly to type an allowlist map:
+
+```ts verify
+import { createIslandRuntime } from "domjuggler/islands";
+
+interface CounterProps { start: number; }
+
+function validateCounterProps(value: unknown): CounterProps {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("start" in value) ||
+    typeof value.start !== "number"
+  ) {
+    throw new TypeError("Counter props require a numeric start value.");
+  }
+
+  return { start: value.start };
+}
+
+const typedRuntime = createIslandRuntime<CounterProps>({
+  getProps: (element) => {
+    const source = element.getAttribute("data-props");
+    return validateCounterProps(JSON.parse(source ?? "{}"));
+  },
+  resolve: async () => ({
+    init(_element, props) {
+      console.log(props.start); // CounterProps, after validation
+    },
+  }),
+});
+
+typedRuntime.scan();
+```
+
+For a heterogeneous island registry, keep the runtime at its default `unknown`
+and validate inside each module. The allowlist then has one honest shared type:
 
 ```ts
 import { createIslandRuntime } from "domjuggler";
@@ -300,23 +388,22 @@ const runtime = createIslandRuntime({
   },
 });
 
-const cleanup = runtime.start(document);
+const cleanup = runtime.scan(document);
 ```
 
-`IslandModuleLike` covers the shapes a module can take - a named `init` export, a
-default export that is the init function, or a default export object with an
-`init` method - so any of those resolves without a cast. See
-[Islands](/docs/islands#treat-island-names-and-props-as-untrusted) for the full
-untrusted-input rationale.
+`IslandModuleLike` covers the shapes a module can take - a named `init` export
+or a default export that is the init function - so either resolves without a
+cast. See [Islands](/docs/islands#treat-island-names-and-props-as-untrusted) for
+the full untrusted-input rationale.
 
 ## Exported Types
 
 Every public type, by entry point:
 
 - **`domjuggler/core`** - `Accessor<T>`, `Setter<T>`, `Cleanup`,
-  `MaybeCleanup`, `MaybeAccessor<T>`
+  `MaybeAccessor<T>`
 - **`domjuggler/dom`** - `ClassListValue`, `StyleValue`, `DomContent`,
-  `RegionOptions`, `DomSetup<T>`, `VoidDomSetup<T>`
+  `DomContentResult`, `RegionOptions`, `DomSetup<T>`
 - **`domjuggler/islands`** - `IslandActivationStrategy`, `IslandInit<Props>`,
   `IslandModule<Props>`, `IslandModuleLike<Props>`, `IslandRuntime`,
   `IslandRuntimeOptions<Props>`

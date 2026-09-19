@@ -7,7 +7,7 @@
 // Everything created inside a row's render - including its "Remove" listener -
 // is owned by that row's scope and torn down when the row leaves the list.
 
-import { enhance, signal, each, when, on } from "domjuggler";
+import { enhance, signal, each, when, on, text } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) => {
@@ -35,19 +35,19 @@ export function init(el) {
     }
 
     if (list) {
-      // render(item) runs once per key; per-item updates come from signals it closes over.
+      // render runs once per key; item() supplies the current row value.
       each(list, items, (item) => item.id, (item) => {
         const li = document.createElement("li");
         li.className = "widget-list__item";
 
         const label = document.createElement("span");
-        label.textContent = item.label;
+        text(label, () => item().label);
 
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "Remove";
         on(remove, "click", () => {
-          setItems((arr) => arr.filter((x) => x.id !== item.id));
+          setItems((arr) => arr.filter((x) => x.id !== item().id));
         });
 
         li.append(label, remove);

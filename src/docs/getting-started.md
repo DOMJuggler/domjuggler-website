@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Getting started"
-publicationDate: "2026-07-21"
+publicationDate: "2026-09-19"
 tags:
   - Getting started
 excerpt: "Install domjuggler, enhance your first element, and wire up reactive state with signals and effects."
@@ -28,7 +28,7 @@ The main decision:
 
 After installation, import from the layer you need:
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { enhance, mount, on, text } from "domjuggler/dom";
 import { createIslandRuntime } from "domjuggler/islands";
@@ -36,7 +36,7 @@ import { createIslandRuntime } from "domjuggler/islands";
 
 The root entry also re-exports the public API:
 
-```js
+```js verify
 import { signal, enhance, on, text } from "domjuggler";
 ```
 
@@ -79,7 +79,7 @@ behavior.
 </main>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { enhance, on, text } from "domjuggler/dom";
 
@@ -120,7 +120,7 @@ Use this when JavaScript should replace whatever is inside the container.
 <main id="app"></main>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
@@ -154,6 +154,8 @@ Build owned DOM with `document.createElement` or by cloning a `<template>` -
 domjuggler has no HTML-string rendering path, and keeping markup out of strings
 is what lets a page run it under a strict CSP (see
 [Trusted Types and HTML Sinks](/docs/architecture#trusted-types-and-html-sinks)).
+[Clone A Template For Keyed Rows](/docs/recipes#clone-a-template-for-keyed-rows)
+shows the template path end to end.
 
 ## Add Common Bindings
 
@@ -197,7 +199,7 @@ HTML:
 
 Runtime bootstrap:
 
-```js
+```js verify
 import { createIslandRuntime } from "domjuggler/islands";
 
 const runtime = createIslandRuntime({
@@ -206,11 +208,13 @@ const runtime = createIslandRuntime({
     if (!/^[a-z0-9-]+$/.test(name)) {
       throw new Error(`Invalid island name: ${name}`);
     }
-    return import(`/islands/${name}.js`);
+    // Relative static part: this is what a bundler can expand into one chunk
+    // per island. See Resolver Specifiers below.
+    return import(`./islands/${name}.js`);
   },
 });
 
-const cleanup = runtime.start(document);
+const cleanup = runtime.scan(document);
 ```
 
 The name check matters because `resolve` turns a DOM attribute into a module
@@ -218,9 +222,38 @@ import. For islands inside HTML you did not author, use an allowlist instead -
 see
 [Treat island names and props as untrusted](/docs/islands#treat-island-names-and-props-as-untrusted).
 
-Island module:
+`resolve` is the one part of this that depends on your build. Keep the static
+part of the specifier **relative** (`./islands/…`): on Vite that is what lets the
+build find the island sources and emit a chunk for each. The same pattern with an
+**absolute** `/islands/…` path is the static-host form, where you serve those
+files at that URL yourself; using it under Vite is the usual first-run failure -
+it warns, emits no island chunk, and the request 404s.
+
+An explicit map avoids the question entirely. It needs no build-tool support for
+variable imports, so it is the portable choice - on plain Rollup, the pattern
+above requires `@rollup/plugin-dynamic-import-vars` while this does not:
 
 ```js
+const islands = {
+  counter: () => import("./islands/counter.js"),
+};
+
+const runtime = createIslandRuntime({
+  resolve: (name) => {
+    const load = islands[name];
+    if (!load) throw new Error(`Unknown island: ${name}`);
+    return load();
+  },
+});
+```
+
+See [Resolver Specifiers](/docs/islands#resolver-specifiers) for the full rule
+and [Browser Without a Bundler](/docs/browser-without-bundler) for the no-build
+setup.
+
+Island module:
+
+```js verify
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 

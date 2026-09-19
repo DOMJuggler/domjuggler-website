@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Browser without a bundler"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Getting started
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
@@ -19,14 +19,10 @@ load it; pick by how you want to source the code.
 
 <table>
   <thead>
-    <tr>
-      <th>Path</th>
-      <th>You write</th>
-      <th>Best for</th>
-    </tr>
+    <tr><th>Path</th><th>You write</th><th>Best for</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>CDN (esm.sh)</strong></td><td><code>import … from "https://esm.sh/domjuggler@0.1.0"</code></td><td>prototypes, demos, quickest start (after publish)</td></tr>
+    <tr><td><strong>CDN (esm.sh)</strong></td><td><code>import … from "https://esm.sh/domjuggler@0.1.0"</code></td><td>prototypes, demos, quickest start</td></tr>
     <tr><td><strong>Self-hosted single file</strong></td><td><code>import … from "./vendor/domjuggler.js"</code></td><td>production static sites; works offline, no third party at runtime</td></tr>
     <tr><td><strong>Import map</strong></td><td><code>import … from "domjuggler"</code> + a map</td><td>self-hosting while keeping bare <code>"domjuggler"</code> specifiers</td></tr>
   </tbody>
@@ -36,7 +32,7 @@ All three load the **same public API**. The self-hosted and import-map paths use
 one file - `domjuggler.js` - that contains the entire surface
 (`signal`, `memo`, `effect`, `batch`, `root`, `onCleanup`, `untrack`, `attr`,
 `classList`, `style`, `prop`, `text`, `on`, `enhance`, `mount`, `when`, `each`,
-`createIslandRuntime`). It is about 5 KB gzipped.
+`createIslandRuntime`). It is about 6 KB gzipped.
 
 ## 1. CDN (esm.sh)
 
@@ -74,8 +70,8 @@ Notes:
   `/islands`) are there for bundler users. This is one case of the general
   rule - the reactive graph is one-per-page (see
   [One instance per page](/docs/architecture#one-instance-per-page)).
-- esm.sh re-bundles from npm, so this resolves only **after** the package is
-  published, and a network request is required at load time.
+- esm.sh re-bundles the published npm package. A network request is required
+  at load time.
 
 ## 2. Self-hosted single file (recommended for production)
 
@@ -156,7 +152,15 @@ specifier.
 ## Islands without a bundler
 
 The islands runtime loads island modules through the `resolve` you provide, so on
-a static site point it at URLs:
+a static site point it at URLs. Both specifier forms work here - the browser
+resolves a relative one against the importing module's URL (for the inline
+script below, the page's own URL) with no build step involved. The absolute path
+is a deliberate choice, not a requirement: it pins islands to a single
+origin-root `/islands/` directory, so every page serves them from the same place
+regardless of its own depth. Prefer a relative specifier instead if the site is
+deployed under a path prefix, where `/islands/…` would point above the
+deployment root. Under a bundler the trade-offs are different - see
+[Resolver Specifiers](/docs/islands#resolver-specifiers).
 
 ```html
 <div data-island="counter" data-client="visible" data-props='{"start":10}'>
@@ -176,7 +180,7 @@ a static site point it at URLs:
     },
   });
 
-  runtime.start(document);
+  runtime.scan(document);
 </script>
 ```
 
@@ -247,8 +251,8 @@ rule](/docs/architecture#one-instance-per-page). See [Shared State Across Entry
 Files Or Islands](/docs/recipes#shared-state-across-entry-files-or-islands) for
 the shared-module pattern.
 
-Code that expects a global—including a classic-script plugin or an expression
-typed into DevTools—cannot discover module imports automatically. When an
+Code that expects a global - including a classic-script plugin or an expression
+typed into DevTools - cannot discover module imports automatically. When an
 integration genuinely needs one, page code can expose a narrow bridge:
 
 ```html
@@ -265,9 +269,9 @@ needs.
 
 ## Requirements and caveats
 
-- **Modern browsers only.** The supported matrix is the current stable Chromium,
-  Firefox, and WebKit releases exercised by CI. The build targets ES2022, ships
-  no polyfills, and does not support legacy engines.
+- **Modern browsers only.** The supported matrix is the Playwright-provided
+  Chromium, Firefox, and WebKit engine builds exercised by CI. The build targets
+  ES2022, ships no polyfills, and does not support legacy engines.
 - **ESM only.** Load it from `<script type="module">`. Module scripts are
   deferred by default, so the DOM is parsed before your code runs.
 - **Serve over HTTP(S), not `file://`.** ES modules are subject to CORS, so open

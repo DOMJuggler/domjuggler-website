@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-07-21"
+publicationDate: "2026-09-19"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -10,8 +10,6 @@ ogDescription: "How domjuggler is structured: the reactive graph, one-instance-p
 ogUrl: "https://domjuggler.com/docs/architecture"
 prev: "/docs/api"
 prevTitle: "API reference"
-next: "/docs/technical-tutorial"
-nextTitle: "Technical reading path"
 ---
 `domjuggler` is split into three public layers:
 
@@ -24,7 +22,6 @@ The main architectural rule is that `core` knows nothing about the DOM, and `isl
 For the learning path, start with [Docs Home](/docs).
 For practical cleanup and memory-leak prevention guidance, read
 [Lifecycle and Cleanup](/docs/lifecycle-and-cleanup).
-For implementation details, read [Technical Deep Dive](/docs/technical-deep-dive).
 
 Architectural decisions:
 
@@ -73,21 +70,79 @@ structure), while `mount()` produces a client-only region. Neither path has a
 virtual-DOM hydration-mismatch failure mode. See
 [Choosing `enhance()` vs `mount()`: the SSR boundary](/docs/dom#choosing-enhance-vs-mount-the-ssr-boundary).
 
+## Lifecycle State Rules
+
+User callbacks can dispose or re-enter the runtime. Code that invokes setup,
+render, cleanup, island option, resolver, or island initialization callbacks
+must therefore re-check its owner, region, or generation before committing
+later work.
+
+Island hydration records its pending generation before `getName` or `resolve`
+can run on the next microtask. Same-element re-entry observes and reuses that
+task. Token checks after asynchronous resolution and synchronous `init` prevent
+a disposed generation from committing, while allowing a replacement generation
+to proceed without waiting for stale work.
+
+Cleanup handles may outlive the owner or DOM generation they controlled. The
+implementation keeps long-lived closures behind small mutable state shells,
+builds those closures in module-scope factories, and clears the same shell on
+both explicit and owner-driven disposal. This is an internal memory-quality
+invariant, verified in source tests and - because a minifier that inlined those
+factories would restore the retention while every source test still passed -
+against the built bundles as well.
+
+Both checks run on Node/V8, so that is the scope of the verification. Closure
+environments are an engine implementation detail, and other engines are free to
+allocate them differently; the cross-browser matrix covers behavior, not
+reachability. Public behavior is expressed in terms of idempotent teardown and
+stopped work rather than garbage-collection timing.
+
+## Internal Invariants
+
+The rules the implementation relies on. Changing any of them is an
+architectural decision, not a refactor:
+
+- **Module-singleton state** (`activeComputation` and `activeOwner` in
+  `execution-context.ts`; `batchDepth`, `executionDepth`, and `effectQueue` in
+  `graph.ts`) - hence one domjuggler per page.
+- **`clearOwner` (re-run) does not run finalizers; `disposeOwner` (permanent)
+  does.** Permanent disposal runs finalizers, recursively disposes child
+  owners, then runs user cleanups - so a memo child is finalized before an
+  enclosing cleanup can read its cache.
+- **Teardown is LIFO, best-effort, first-error-wins**, using an explicit caught
+  flag so a thrown `undefined` is never swallowed.
+- **Dependencies are dynamic** - dropped and re-collected on every run.
+- **Two-colour propagation** (`dirty` for direct subscribers, `check`
+  downstream) plus per-source version snapshots gives glitch-free diamonds with
+  minimal recompute. A memo bumps its version only when its output changes.
+- **Flush happens only at `batchDepth === 0 && executionDepth === 0`** -
+  synchronous outside computations, queued and deduplicated inside them. Event
+  handlers are not auto-batched.
+- **Binding writes are untracked**, so a write's own reads never become
+  dependencies.
+- **Region branch and row scopes parent to the region owner, not to the
+  controlling effect**, so they survive effect re-runs.
+- **`each()` renders once per key.** Identity is the key; per-row reactivity
+  comes from signals, not from re-running `render`.
+- **Island async work is token-guarded.** Stale results are discarded and
+  disposed; scheduled failures go to `onError`, direct `hydrate()` rejects.
+
 ## Trusted Types and HTML Sinks
 
 domjuggler's internals use no HTML sink and no script sink: `text()` writes
 `textContent`, `when()`/`each()` insert real nodes between comment anchors,
-and the islands runtime loads modules with a plain dynamic `import()` - no
-HTML-string assignment anywhere, no `eval` or `new Function`, no `<script>`
-injection. A repo-wide source guard (`npm run check:sinks`) enforces this.
+and the islands runtime delegates module loading to the caller-provided
+`resolve` function without injecting scripts. There is no HTML-string
+assignment anywhere, no `eval` or `new Function`, and no `<script>` injection.
+A repo-wide source guard (`npm run check:sinks`) enforces this.
 
 A site can therefore enable the Trusted Types CSP
 (`require-trusted-types-for 'script'`) and domjuggler keeps working: the
 library never assigns raw strings to a TT-covered DOM injection sink on its
 own. Two boundaries to keep in mind:
 
-- Dynamic `import()` (how islands load) is governed by CSP `script-src`, not
-  Trusted Types.
+- If an island resolver uses dynamic `import()`, that module load is governed
+  by CSP `script-src`, not Trusted Types.
 - The guarantee covers what the library does on its own. `attr()` and `prop()`
   are fully generic and write whatever you bind: bind a raw string to a
   TT-covered sink property and enforcement throws from inside the binding
@@ -105,11 +160,13 @@ The repo keeps separate unit and browser projects:
   ownership, mount/enhance behavior, and islands lifecycle smoke paths
 
 `npm run check` is the single gate: it builds the package and all Vite examples,
-syncs the standalone demo, browser-smokes the built examples in Chromium
-(including a path-prefix deployment pass), enforces per-entry gzip size budgets
-(`check:size`), lints, runs the HTML-sink source guard (`check:sinks`),
-validates Markdown links/anchors (`check:links`), type-checks the no-bundler
-inline scripts (`check:inline`) and opted-in doc snippets (`check:snippets`),
+syncs the standalone demo, browser-smokes the built examples in Chromium under
+the Trusted Types CSP (including a path-prefix deployment pass), verifies that
+already-run cleanup handles no longer retain what they tore down - against the
+built bundles, where a minifier could undo it (`check:retention`) - and
+enforces per-entry gzip size budgets (`check:size`), lints, runs the HTML-sink
+source guard (`check:sinks`), validates Markdown links/anchors (`check:links`),
+type-checks opted-in doc snippets (`check:snippets`),
 typechecks the library, example sources, and Node-side tooling scripts
 (`typecheck:scripts`), runs the full Chromium + Firefox + WebKit test matrix,
 validates package/type exports, and verifies publish contents. GitHub Actions

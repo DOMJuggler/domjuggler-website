@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Islands"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Concepts
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
@@ -22,7 +22,7 @@ For island disposal and general lifecycle guidance, see
 
 ## Public Surface
 
-```js
+```js verify
 import { createIslandRuntime } from "domjuggler/islands";
 ```
 
@@ -61,25 +61,27 @@ Default attributes:
 - `data-props`: JSON props
 - `data-media`: media query for `media` strategy
 
-Only `data-island` is required. If `data-client` is missing, the runtime uses
-`load`.
+`data-island` is always required. If `data-client` is missing, the runtime uses
+`load`; a `media` island additionally requires a non-empty `data-media` query.
 
 ## Runtime Bootstrap
 
-```js
+```js verify
 import { createIslandRuntime } from "domjuggler/islands";
 
 const runtime = createIslandRuntime({
+  idleTimeout: 2000,
+  visibleRootMargin: "200px 0px",
   resolve: (name) => {
     // data-island is markup input - validate it before it becomes an import.
     if (!/^[a-z0-9-]+$/.test(name)) {
       throw new Error(`Invalid island name: ${name}`);
     }
-    return import(`/islands/${name}.js`);
+    return import(`./islands/${name}.js`);
   },
 });
 
-const cleanup = runtime.start(document);
+const cleanup = runtime.scan(document);
 ```
 
 `resolve(name, element)` loads the island module. It can use any module loading
@@ -87,9 +89,48 @@ strategy your host supports - but constrain the name first, or resolve through
 an allowlist, because it comes from page markup (see
 [Treat island names and props as untrusted](#treat-island-names-and-props-as-untrusted)).
 
+### Resolver Specifiers
+
+The specifier form decides whether a bundler can see your islands, so pick it
+to match how the page is built:
+
+- **With a bundler**, keep the static part of the import relative:
+  `` import(`./islands/${name}.js`) ``. Vite expands that pattern at build time
+  and emits one chunk per matching module, so every island is built and hashed
+  with the rest of the app. Plain Rollup does not - it needs
+  [`@rollup/plugin-dynamic-import-vars`](https://github.com/rollup/plugins/tree/master/packages/dynamic-import-vars),
+  which is the same expansion Vite has built in. Without that plugin Rollup
+  leaves the import as a runtime lookup and emits no island chunks, *silently* -
+  no warning marks the missing output.
+- **A literal map of relative specifiers** (below) needs no plugin anywhere,
+  because nothing about it is variable. It splits exactly the islands you list.
+  Prefer it if you are not on Vite.
+- **On a static host with no build step**, use an absolute URL -
+  `` import(`/islands/${name}.js`) `` - and serve those files yourself. See
+  [Browser Without a Bundler](/docs/browser-without-bundler).
+
+Mixing the last form into a bundled app is the common first-run failure, and it
+is specifically the *variable* absolute specifier that breaks: Vite refuses to
+expand it, warning `Invalid import … imports must start with ./ in the static
+part`, emits no island chunk, and the request 404s at runtime unless the host
+serves that path anyway - for Vite, by placing the island files in `public/`.
+
+A *literal* absolute specifier behaves differently: `import("/islands/counter.js")`
+is resolved against the project root, so it bundles normally when the source
+sits there and fails the build outright (`Module not found`) when it does not.
+That makes it workable but brittle - it silently couples your resolver to the
+project's root layout, which is why the allowlist above uses `./`.
+
+`idleTimeout` is forwarded as the maximum wait for `requestIdleCallback`.
+`visibleRootMargin` is forwarded to `IntersectionObserver`, so a positive
+margin can start loading shortly before the element reaches the viewport.
+These are runtime-wide defaults for their respective strategies; they do not
+change `load` or `media` islands. On platforms without the relevant API, the
+fallback behavior below still applies.
+
 ## Island Module
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
@@ -118,11 +159,17 @@ export function init(element, props) {
 }
 ```
 
-`init()` must return a cleanup function, `null`, or `undefined`. Both nullish
-values mean that no cleanup is needed. Any other return value is a hydration
-failure, reported through `onError` for scheduled hydration or rejected to a
-direct `hydrate()` caller. A valid cleanup is owned by the island runtime;
-returning the cleanup from `mount()` or `enhance()` is the usual pattern.
+`init()` is synchronous and must return a cleanup function, `null`, or
+`undefined`. Both nullish values mean that no cleanup is needed. Any
+`PromiseLike` value, including a callable thenable, is a hydration failure; so
+is any non-nullish value that is not a cleanup function. Failures are reported
+through `onError` for scheduled hydration or rejected to a direct `hydrate()`
+caller. Start async work inside `init()` and cancel it from the returned
+cleanup. Valid cleanup functions are owned by the island runtime; returning one
+from `mount()` or `enhance()` is the usual pattern. The runtime invokes each
+cleanup without dependency tracking or an active owner. Calling a scan handle
+or `destroy()` from inside reactive code therefore cannot make teardown reads
+into dependencies or attach a nested `onCleanup()` to the ambient effect.
 
 Whether an island uses `mount()` or `enhance()` is the same SSR-boundary choice
 covered in the DOM guide: a marker that already contains server-rendered content
@@ -134,32 +181,31 @@ can `enhance(element, …)` to keep that content; an empty marker uses
 
 The runtime accepts:
 
-```js
+```js verify
 export function init(element, props) {}
 ```
 
-```js
+```js verify
 export default function init(element, props) {}
 ```
 
-```js
-export default {
-  init(element, props) {},
-};
-```
-
-A resolved value without one of these `init` shapes is a hydration failure.
-Scheduled hydration reports it through `onError`; a direct `hydrate(element)`
-call rejects to its caller.
+For a host that remains placed, a resolved value without one of these `init`
+shapes is a hydration failure: scheduled hydration reports it through `onError`,
+and a direct `hydrate(element)` call rejects to its caller. If the host was
+removed while the module was resolving, the generation is cancelled before the
+shape is validated and nothing is reported - see
+[Lifecycle Guarantees](#lifecycle-guarantees).
 
 ## Activation Strategies
 
 Supported values:
 
-- `load`: activate after a queued task once `start()` or `scan()` has seen the
+- `load`: activate after a queued task once `scan()` has seen the
   island - near-immediate, not literally "on page load"
-- `idle`: activate through `requestIdleCallback`
-- `visible`: activate when `IntersectionObserver` reports visibility
+- `idle`: activate through `requestIdleCallback`, which enforces no deadline of
+  its own; set `idleTimeout` to bound the wait
+- `visible`: activate when `IntersectionObserver` reports visibility;
+  `visibleRootMargin` can begin work before the element enters the viewport
 - `media`: activate when the `data-media` query matches
 
 A missing `data-client` attribute uses the `load` default. A present value is
@@ -174,10 +220,12 @@ Deferred strategies degrade deliberately when a platform capability is missing.
 The degraded behavior is a scheduled load - activation still happens, just
 without the deferral:
 
-- `idle` without `requestIdleCallback` (for example Safari) becomes a
-  one-millisecond timer: near-eager rather than meaningfully idle
+- `idle` without `requestIdleCallback` becomes a one-millisecond timer:
+  near-eager rather than meaningfully idle
 - `visible` without `IntersectionObserver` becomes a scheduled load
-- `media` with no `data-media` query becomes a scheduled load
+
+A `media` island without a non-empty query is a configuration error: it reports
+through `onError` and stays inactive until corrected and scanned again.
 
 Example media island:
 
@@ -214,18 +262,11 @@ placeholder content, give the element a non-zero size another way (for example a
 
 ## Runtime Methods
 
-### `start(root?)`
-
-Scans a root, schedules discovered islands, and returns cleanup for those
-discovered islands.
-
-```js
-const cleanup = runtime.start(document);
-```
-
 ### `scan(root?)`
 
-Same scanning behavior as `start()`. Use it when new HTML is inserted later.
+Scans a root, schedules discovered islands, and returns cleanup for the
+generations discovered by that call. Call it for the initial document and for
+HTML inserted later.
 
 ```js
 results.append(fragment);
@@ -234,17 +275,49 @@ const cleanupInserted = runtime.scan(results);
 
 ### `hydrate(element)`
 
-Hydrates one element immediately. If hydration fails, the same element can be
-retried later.
+Starts hydration for one element. The generation is recorded immediately, then
+`getName` and `resolve` start on the next microtask. A same-element `hydrate()`
+or `scan()` call made before resolution reuses that generation; calling
+`destroy()` or its owning scan cleanup first cancels it before resolver code
+starts.
+
+Calling it on an element a `scan()` is still waiting to activate - one deferred
+by `idle`, `visible`, or `media` - activates that pending generation early
+rather than starting a competing one. The scan's cleanup handle keeps ownership
+of the resulting island, and the scan's placement rule still applies, so a host
+removed before the module resolves is cancelled as usual.
+
+Hydrating an element whose island is already active is a no-op: it
+neither reinitializes the island nor registers a second cleanup. If hydration
+fails, the same element can be retried later.
 
 ```js
 await runtime.hydrate(element);
 ```
 
+### `dispose(element)`
+
+Releases one element's island: cancels its scheduled activation, runs its
+`init()` cleanup, and marks an in-flight request stale. This is an
+element-scoped `destroy()`, not a cleanup handle - it releases whatever
+generation that element currently has, whichever call started it - so it is the
+only *targeted* release for an island the runtime's `selector` excludes.
+`destroy()` reaches one too, but only by tearing down every other island with
+it. Disposing an element with no current generation does nothing.
+
+```js
+runtime.dispose(element);
+```
+
+See [Cleanup](#cleanup) for how it interacts with a `scan()` handle covering the
+same element.
+
 ### `destroy()`
 
-Disposes everything tracked by the runtime: scheduled, pending, and active
-islands.
+Invalidates every generation the runtime tracks: cancels scheduled
+activations, tears down active islands, and marks in-flight requests stale so
+a module that resolves later cannot initialize. See
+[Cleanup](#cleanup) for what an invalidated in-flight request still holds.
 
 ```js
 runtime.destroy();
@@ -252,9 +325,9 @@ runtime.destroy();
 
 ## Error Handling
 
-Background hydration scheduled by `start()` and `scan()` runs on its own - there
-is no caller to catch a rejection - so failures are routed to an `onError`
-handler instead of becoming unhandled rejections.
+Background hydration scheduled by `scan()` runs on its own - there is no caller
+to catch a rejection - so failures are routed to an `onError` handler instead
+of becoming unhandled rejections.
 
 ```js
 const runtime = createIslandRuntime({
@@ -262,7 +335,7 @@ const runtime = createIslandRuntime({
     if (!/^[a-z0-9-]+$/.test(name)) {
       throw new Error(`Invalid island name: ${name}`);
     }
-    return import(`/islands/${name}.js`);
+    return import(`./islands/${name}.js`);
   },
   onError: (error, element, name) => {
     reportToMonitoring(error, { island: name, element });
@@ -281,14 +354,27 @@ It is invoked for every scheduled background failure:
 - a missing or empty island name
 - a rejected `resolve()`
 - a resolved module without a supported `init` export
-- a thrown or rejected `init()`
+- a thrown `init()`
 - an `init()` return value other than a cleanup function, `null`, or
   `undefined`
+- malformed default `data-props` JSON
 - a throwing `getName`, `getProps`, `getStrategy`, or `getMediaQuery`
-- a cleanup that throws while disposing a stale async init result
+- an invalid value returned by a custom `getStrategy`
+- a `media` strategy without a non-empty media query
+- a cleanup that throws after `init()` reentrantly disposes its generation
 
-A direct `hydrate(element)` call is caller-owned: it rejects (or throws) to you
-instead of going through `onError`, so you handle its failure at the call site.
+Which failures reach it is decided by the generation's *origin*, not by the call
+that happened to start hydration:
+
+- a generation `hydrate(element)` started on its own is caller-owned. It rejects
+  (or throws) to you and never reaches `onError`, so you handle it at the call
+  site
+- a generation `scan()` created still reports through `onError` when
+  `hydrate(element)` activates it early or joins its pending hydration. The
+  returned promise rejects as well, so the failure is observed in both places
+
+Await the promise whenever you hydrate directly, so a caller-owned failure is
+not an unhandled rejection:
 
 ```js
 try {
@@ -318,7 +404,7 @@ const runtime = createIslandRuntime({
     if (!/^[a-z0-9-]+$/.test(name)) {
       throw new Error(`Invalid island name: ${name}`);
     }
-    return import(`/widgets/${name}.js`);
+    return import(`./widgets/${name}.js`);
   },
 });
 ```
@@ -331,11 +417,17 @@ By default, props are parsed from `data-props` as JSON and typed as `unknown`.
 <div data-island="counter" data-props='{"start":3}'></div>
 ```
 
-Missing or invalid JSON falls back to an empty object. Every other valid JSON
-value is accepted, including `null`, arrays, strings, and numbers, so an island
-must validate the value before reading fields. When a server writes a dynamic
-`data-props` value, serialize it and HTML-escape it for the attribute's quote
-context; do not interpolate raw JSON into markup.
+A missing attribute produces an empty object. Malformed JSON is a hydration
+failure instead of silently changing the props: this includes an empty or
+valueless `data-props` attribute, so omit the attribute or emit `{}` when there
+are no props. Scheduled hydration reports invalid JSON through `onError`, while
+direct `hydrate()` rejects. Every valid JSON value is accepted, including
+`null`, arrays, strings, and numbers, so an island must validate the value
+before reading fields. In TypeScript, choosing a concrete `Props` argument for
+`createIslandRuntime<Props>()` requires a `getProps` validator/reader; without
+one, `init` receives `unknown`. When a server writes a dynamic `data-props`
+value, serialize it and HTML-escape it for the attribute's quote context; do not
+interpolate raw JSON into markup.
 
 ## Treat Island Names and Props as Untrusted
 
@@ -350,7 +442,7 @@ resolve: (name) => {
   if (!/^[a-z0-9-]+$/.test(name)) {
     throw new Error(`Invalid island name: ${name}`);
   }
-  return import(`/islands/${name}.js`);
+  return import(`./islands/${name}.js`);
 },
 ```
 
@@ -360,8 +452,8 @@ from the page ever becomes a module specifier:
 
 ```js
 const islands = {
-  counter: () => import("/islands/counter.js"),
-  "lazy-panel": () => import("/islands/lazy-panel.js"),
+  counter: () => import("./islands/counter.js"),
+  "lazy-panel": () => import("./islands/lazy-panel.js"),
 };
 
 const runtime = createIslandRuntime({
@@ -395,12 +487,7 @@ Two related rules:
 
 ## Cleanup
 
-The runtime has three cleanup shapes:
-
-```js
-const cleanupPage = runtime.start(document);
-cleanupPage();
-```
+The runtime has three disposal entry points:
 
 ```js
 const cleanupFragment = runtime.scan(fragment);
@@ -408,13 +495,80 @@ cleanupFragment();
 ```
 
 ```js
+runtime.dispose(element);
+```
+
+```js
 runtime.destroy();
 ```
 
+They differ only in reach. A `scan()` cleanup acts on only the generations that
+call discovered; `dispose(element)` acts on that one element's current
+generation; `destroy()` acts on every current generation. All three invalidate
+in-flight work, cancel schedules, and tear down active islands, but none can
+abort a module request that is already running.
+
+`hydrate(element)` returns a promise, not a cleanup handle. A successfully
+active island created that way therefore has no handle of its own: its cleanup
+runs through `dispose(element)`, through `destroy()`, or through a later
+`scan()` cleanup that discovers the same generation.
+
+`dispose(element)` is the element-scoped release, and the only *targeted* one
+that reaches an island the selector excludes. That matters for the
+manual-island pattern - a selector such as `[data-island]:not([data-manual])`
+opts elements out of scanning so the page can bring them up itself - because no
+`scan()` will ever discover those elements, so no scan handle can ever tear them
+down and `destroy()` could only do it by taking every other island with it:
+
+```js
+const runtime = createIslandRuntime({
+  selector: "[data-island]:not([data-manual])",
+  resolve,
+});
+
+// the opted-out host
+const widget = document.querySelector('[data-island="chart"][data-manual]');
+
+await runtime.hydrate(widget);
+
+// Not runtime.scan(widget)() - that scan collects nothing, because `widget`
+// does not match the selector, and its handle disposes nothing.
+runtime.dispose(widget);
+```
+
+It is an element-scoped `destroy()` rather than a handle, so it is not
+generation-scoped: it releases whatever generation the element currently has,
+including one a `scan()` created. That scan handle then finds the generation
+gone and no-ops for that element, exactly as it does after any other disposal.
+Disposing an element with no current generation does nothing, and a disposed
+element is released rather than blacklisted - hydrating or re-scanning it brings
+it up again as a fresh generation.
+
+Disposal matters because the runtime tracks its generations strongly, and what
+it does is narrower than "frees everything". An in-flight module request is
+invalidated rather than aborted. If it settles, the runtime removes its pending
+bookkeeping. If it never settles - a `resolve()` implementation is free to
+return a promise that does not - its captured state can stay reachable along
+with the request. Invalidation still guarantees it cannot initialize, so what
+remains is inert rather than a stale island.
+
+Skipping disposal is another avoidable open-ended retention case. Scheduling
+machinery can retain the host until activation or disposal, and an already
+active generation holds its cleanup - either way for the runtime's lifetime,
+whether or not the host is still in the document. No deferred strategy carries
+a deadline of its own: a `visible` island that never scrolls into view, a
+`media` island whose query never matches, and - because native
+`requestIdleCallback` enforces no deadline without one - an `idle` island with
+no `idleTimeout` on a page that never goes idle all simply wait, holding their
+hosts. So in a long-lived app that swaps routes or re-renders lists, dispose the
+generation first, then remove the DOM. An attempt that failed or was cancelled
+before initializing reclaims its own tracking when it settles.
+
 Island modules should return cleanup from `init()`. A cleanup returned by
-`start()` or `scan()` is generation-aware: after that generation is disposed
-and the same element is hydrated again, calling the old handle is a no-op and
-cannot tear down the replacement.
+`scan()` is generation-aware: after that generation is disposed and the same
+element is hydrated again, calling the old handle is a no-op and cannot tear
+down the replacement. The runtime invokes the `init()` cleanup in a neutral
+reactive and owner context on both normal and reentrant-stale paths.
 
 ```js
 export function init(element) {
@@ -424,22 +578,63 @@ export function init(element) {
 }
 ```
 
-Disposal cannot cancel an arbitrary Promise returned by `init()`. If a disposed
-async init is still running, a replacement generation waits for it to settle
-and for its stale cleanup to run before the replacement init starts. This keeps
-old cleanup from undoing newer state, but a stale init that never settles also
-blocks its replacement.
+For cancellable loading, start async work inside a synchronous owned
+`enhance()` or `mount()` scope and register an `AbortController` there. The
+runtime can then obtain and call cleanup immediately. Module `resolve()` stays
+asynchronous; disposing a generation while it resolves prevents that stale
+module from calling `init()`, and a replacement resolution can proceed without
+waiting for it.
 
-For cancellable loading, prefer a synchronous `init()` that starts the async
-work inside an owned `enhance()` or `mount()` scope and registers an
-`AbortController` there. The runtime can then obtain and call cleanup
-immediately instead of waiting for initialization to finish.
+### Islands That Contain Islands
+
+The runtime does not watch the DOM. Its placement guard stops an island that has
+*not yet* initialized from hydrating off-DOM, and says nothing about one that is
+already active. So when a parent island takes over its own contents with
+`mount()`, an island already active inside them keeps its effects, keeps its
+`init()` cleanup unrun, and stays in the runtime's maps together with its now
+detached subtree - until the `scan()` cleanup that discovered it runs, or
+`dispose(element)` or `destroy()` does. Under a page-level `runtime.scan()`
+that is the lifetime of the page.
+
+Whether a child is cancelled before `init()` or left running after it depends
+only on whose module resolved first, so neither outcome can be relied on. A
+parent that replaces its contents owns the disposal of the islands in them:
+
+```js
+export function init(host) {
+  // Descendants only: runtime.dispose(host) would release the parent's own
+  // generation. Dispose before mount() clears the subtree, so each island
+  // tears down while the DOM it bound to is still in place; deferring this to
+  // the parent's own cleanup would leave every descendant running against
+  // detached nodes until the parent is disposed.
+  for (const descendant of host.querySelectorAll("[data-island]")) {
+    runtime.dispose(descendant);
+  }
+
+  return mount(host, (scope) => {
+    // the parent's own DOM
+  });
+}
+```
+
+`dispose(element)` releases whichever generation that element currently has,
+whichever call started it, so this works whether the descendant is scheduled,
+mid-resolution, or active; an element with no generation is left alone.
+
+Enumerate with a selector broad enough to reach islands your runtime's own
+selector *excludes* - ones hydrated directly with `hydrate()`. `scan(descendant)`
+is not a substitute here: it discovers only elements matching the configured
+selector, so on an excluded island it returns a cleanup over an empty list and
+silently does nothing.
+
+The simpler alternative is to avoid the nesting: let the parent render its
+children itself, so there is only one generation to own.
 
 ## Sharing State Across Islands
 
 Use a normal ESM module.
 
-```js
+```js verify
 // counter-store.js
 import { signal } from "domjuggler/core";
 
@@ -454,11 +649,52 @@ Every island that imports the same module URL shares the same signal closure.
 - canceling scheduled `load` hydration prevents queued work from running
 - explicit disposal cleans up active island teardown functions
 - `destroy()` is idempotent
+- `dispose(element)` releases whichever generation that element currently has,
+  including one a `scan()` created; disposing an element with no current
+  generation does nothing
+- a disposed element is released rather than blacklisted: hydrating or
+  re-scanning it brings it up again as a fresh generation
 - `null` and `undefined` init cleanups are accepted; other non-functions fail
   during hydration
 - a failed direct `hydrate()` attempt can be retried later
+- same-generation hydration requests deduplicate before resolver code starts
 - cleanup handles cannot dispose a newer generation of the same element
-- replacement generations wait for stale async init and cleanup to settle
+- stale module resolutions cannot initialize a disposed generation and do not
+  block a replacement resolution
+- a generation started by `scan()` is placement-guarded. The host is checked
+  before `getName()`, before `resolve()`, after a successful resolution, and
+  immediately before `init()` - every point at which a user callback could have
+  disconnected it. A parent island that takes over its contents with `mount()`,
+  a swapped route, or a plain `remove()` therefore cannot leave a child
+  initializing off-DOM. It says nothing about a child that is *already* active -
+  see [Islands That Contain Islands](#islands-that-contain-islands)
+- **cancellation is silent, failures are not.** Disconnection on an otherwise
+  successful path reports nothing: a removed island is an ordinary lifecycle
+  outcome. A failure a callback has already produced still reaches `onError`
+  even when the host is gone - a rejected `resolve()`, or a throwing
+  `getName()` / `getProps()` / `init()`. Only the runtime's own checks are
+  skipped once the host is disconnected, so a host removed during an otherwise
+  successful resolution is cancelled *before* module-shape validation and
+  reports no unsupported-module error
+- containment in the scanning root substitutes for being connected only when
+  that root is an ordinary `DocumentFragment`. That keeps a scanned fragment
+  hydratable before it is inserted, and it closes itself: inserting a fragment
+  moves its children out, so it stops vouching for them. Containment alone could
+  not be the test - a removed subtree still contains its descendants, so a route
+  root that was connected when scanned and removed afterwards is held to the
+  connected test instead. A `ShadowRoot` does not qualify either, because
+  inserting a shadow host leaves its shadow children in place and the root would
+  go on vouching for them. Scanning a detached plain element is not covered -
+  insert it first, or call `hydrate()` on its islands directly
+- when a direct `hydrate()` joins a generation `scan()` started, the generation's
+  origin still decides background reporting: a rejection reaches `onError`, and
+  every caller holding the shared promise observes the rejection as well
+- an element moved elsewhere on the page still hydrates, because it stays
+  connected
+- a generation started by direct `hydrate(element)` skips placement checking:
+  the caller named the element, so building it off-DOM and inserting it after
+  hydration is supported. A `hydrate()` call that joins a generation already
+  started by `scan()` inherits that generation's placement rule
 - scheduled background failures are reported through `onError`, while direct
   `hydrate()` failures reject to the caller
 - `load`, `idle`, `visible`, and `media` strategies have browser-driven coverage,

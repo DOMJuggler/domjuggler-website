@@ -49,11 +49,11 @@ root(() => {
       if (!load) throw new Error(`Unknown island: ${name}`);
       return load();
     },
-    // Scheduled start()/scan() failures arrive here; direct hydrate() rejects.
+    // Scan-owned failures arrive here; caller-owned hydrate() rejects.
     onError: (err, el, name) => {
       console.error(`[island:${name ?? "?"}]`, err);
     },
   });
-  const cleanupIslands = runtime.start(document);
+  const cleanupIslands = runtime.scan(document);
   onCleanup(cleanupIslands);
 });

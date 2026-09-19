@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -17,7 +17,7 @@ The `dom` entry point contains helpers for attaching behavior to real DOM
 nodes. It is enhancement-first: existing HTML stays in place unless you choose
 `mount()`.
 
-```js
+```js verify
 import {
   attr,
   classList,
@@ -74,12 +74,15 @@ Behavior:
 - creates an owner scope
 - runs setup immediately
 - preserves existing children
-- accepts synchronous setup callbacks that return nothing or a cleanup function
+- accepts synchronous setup callbacks; a returned function becomes cleanup,
+  while other synchronous return values are ignored
 - rejects Promise-returning setup callbacks and disposes work created before the
   promise was returned
 - the setup-returned cleanup belongs to the created scope, including when a
   nested scope is disposed through an enclosing owner
-- returns an idempotent cleanup that runs setup cleanup before owner disposal
+- returns an idempotent cleanup; every disposal path tears the scope down in
+  the same order - owned children, then the setup cleanup, then registrations
+  made during setup
 
 Inside setup, `text`, `attr`, `prop`, `classList`, `style`, `on`, `effect`, and
 `onCleanup` are owned by the enhancement scope. An `enhance()` or `mount()`
@@ -104,7 +107,9 @@ Behavior:
 
 - clears existing children before setup
 - then behaves like `enhance()`, including its synchronous setup boundary
-- cleanup stops future work but does not restore old DOM
+- cleanup stops owned work without clearing the container or restoring old DOM
+- DOM appended directly by setup stays in place and inert; owned `when()` /
+  `each()` regions remove their content and anchors on disposal
 - if setup throws, cleared children are not restored
 
 ## Choosing `enhance()` vs `mount()`: the SSR boundary
@@ -261,7 +266,11 @@ Supported values:
 
 - string: split by whitespace
 - array of strings: each string is split by whitespace
-- object map: truthy values add the key, falsy values remove the key
+- object map: each key is split by whitespace; truthy values add its classes,
+  falsy values remove them
+
+Because keys are split, `{ "is-open is-visible": open() }` controls both
+classes. When two keys name the same class, the last entry wins.
 
 Only classes controlled by this binding are removed on later updates. Classes
 that were already on the element from SSR or third-party code are preserved.
@@ -272,43 +281,30 @@ Patches controlled inline style properties while preserving unrelated inline
 styles.
 
 ```js
-style(panel, "opacity: 1; --state: open;");
-style(panel, {
+style(panel, () => ({
   color: "green",
   "font-size": "14px",
   "--panel-height": `${height()}px`,
   opacity: open() ? 1 : 0,
-});
+}));
 ```
 
 Supported values:
 
-- CSS declaration string
 - object of property names to string, number, null, or undefined
 
 Notes:
 
 - custom properties and kebab-case names use `setProperty`
 - camelCase names are assigned directly
+- non-style CSSOM members such as `cssText` are ignored
 - `null` and `undefined` clear a controlled property
 - numeric values are stringified as-is; units are not inferred, so use a string
   such as `"14px"` for a length property (unitless properties such as
   `opacity` may use numbers)
 - numeric `0` is set as `"0"`, not cleared
-- string values keep each declaration's priority: `color: red !important`
-  stays important when reapplied (the object form has no priority syntax)
-
-String style values are parsed as CSS declarations on every update, which
-allocates a throwaway element to do the parsing. For styles that change often,
-prefer the object form - it is applied property-by-property with no parse step:
-
-```js
-// Re-parses the CSS string on every change:
-style(panel, () => `opacity: ${open() ? 1 : 0}`);
-
-// No parse; updates only the named properties:
-style(panel, () => ({ opacity: open() ? 1 : 0 }));
-```
+- declaration priority is outside this helper's model; use a stylesheet or
+  `node.style.setProperty(name, value, "important")` when priority is required
 
 ## `on(target, type, handler, options)`
 
@@ -328,13 +324,24 @@ For many buttons, prefer event delegation:
 // The [data-toolbar] element is passed in; scope is that same node.
 enhance(document.querySelector("[data-toolbar]"), (scope) => {
   on(scope, "click", (event) => {
-    const button = event.target.closest("button[data-action]"); // clicked <button>
+    // event.target is an EventTarget - narrow it before using Element APIs.
+    const target = event.target;
 
-    if (!button || !scope.contains(button)) {
+    if (!(target instanceof Element)) {
       return;
     }
 
-    runAction(button.dataset.action);
+    const button = target.closest("button[data-action]"); // clicked <button>
+
+    if (!(button instanceof HTMLElement) || !scope.contains(button)) {
+      return;
+    }
+
+    const action = button.dataset.action;
+
+    if (action) {
+      runAction(action);
+    }
   });
 });
 ```
@@ -345,6 +352,8 @@ An anchored conditional region. `when()` inserts a pair of comment anchors into
 `parent` and renders `render` while `condition` is truthy, or `fallback` (if
 given) while it is falsy, swapping the DOM between the anchors as the boolean
 flips.
+
+`parent` must be a stable container - see [Region parents](#region-parents).
 
 ```js
 when(
@@ -364,18 +373,21 @@ Behavior:
 - `condition` may be a static boolean or a reactive accessor
 - `render` and `fallback` return a `Node`, a `DocumentFragment`, a readonly
   array of nodes, or nothing
+- branch builders run untracked; reactive data read directly while building a
+  node is not tracked - connect it through `text()`, another binding, or an
+  explicit `effect()`
 - the active branch runs inside its own owner scope; swapping disposes the
   outgoing branch's effects, cleanups, and DOM before the next branch renders
 - it re-renders only when the boolean actually flips, so an upstream change that
   leaves the condition unchanged keeps the current branch and its state
 - only the region between the anchors is touched; surrounding markup is left
   alone
-- if the initial branch render throws, its scope and both anchors are removed
-  before the error is rethrown
-- if a later branch render throws, the outgoing branch has already been
-  disposed; the failed incoming scope is rolled back, the region remains empty
-  between its anchors, and the controlling effect stops, so use the returned
-  cleanup and recreate the region before retrying
+- calling the returned cleanup from a later condition, render, fallback, or
+  outgoing branch-cleanup callback stops that swap without a structural DOM
+  error; an in-progress incoming scope is rolled back, the region remains
+  disposed, and user cleanup errors still surface
+- a render failure is terminal for the region - see
+  [Region render failures](#region-render-failures)
 - returns a cleanup that disposes the active branch and removes the anchors
 
 Use `options.before` to insert the region before an existing child of `parent`
@@ -388,6 +400,8 @@ between comment anchors, then reconciles on every change: rows whose `key`
 persists keep their DOM (moved when needed), new keys mount, and removed keys
 dispose.
 
+`parent` must be a stable container - see [Region parents](#region-parents).
+
 ```js
 each(
   list, // parent element the rows are written into
@@ -395,7 +409,7 @@ each(
   (todo) => todo.id, // key
   (todo) => {
     const li = document.createElement("li"); // row node returned to each()
-    text(li, todo.label); // rendered once per key
+    text(li, () => todo().label); // live item accessor
     return li;
   },
 );
@@ -403,25 +417,81 @@ each(
 
 Behavior:
 
-- `list` may be a static array or a reactive accessor
+- `list` may be a static array or a reactive accessor. A reactive one must be
+  set to a *new* array to notify - see
+  [Objects and arrays need a new reference](/docs/core#objects-and-arrays-need-a-new-reference)
 - `key(item, index)` gives each item a stable identity; keys must be unique
   within the list, and a duplicate throws before reconciliation changes the DOM
-- `render(item, index, key)` returns a `Node`, a `DocumentFragment`, a readonly
-  array of nodes, or nothing, and runs once per key in list order
+- `render(item, index, key)` receives live `Accessor<Item>` and
+  `Accessor<number>` values plus the stable key; it returns a `Node`, a
+  `DocumentFragment`, a readonly array of nodes, or nothing, and runs once per
+  key in list order
+- row builders run untracked; reactive data read directly while building a node
+  is not tracked - connect it through `text()`, another binding, or an explicit
+  `effect()`
 - identity comes from `key`, so a row survives reorders rather than being
-  re-rendered; drive per-item updates with signals the render closes over
+  re-rendered; same-key replacements update `item()`, and reorders update
+  `index()`
+- on browsers with `ParentNode.moveBefore()`, row moves preserve state such as
+  focus, animations, media playback, and iframe state; the WebKit fallback
+  preserves keyed DOM identity and order but cannot guarantee those stateful
+  moves until the native API is available
 - each row runs inside its own owner scope; removing an item disposes that
   scope's effects, cleanups, and DOM
 - reconciliation uses start/end synchronisation plus a keyed map for the middle;
   it favors correctness and linear common cases over minimal DOM moves
-- row rendering is transactional: an initial failure removes all rows and
-  anchors; a later failure rolls back rows created by that attempt and keeps the
-  previously committed list
-- an error during a reactive update still stops the controlling effect; use the
-  returned cleanup and recreate the region before retrying
+- calling the returned cleanup from a later `list`, `key`, `render`, or outgoing
+  row-cleanup callback stops that reconciliation without a structural DOM error;
+  any rows created by the interrupted attempt are rolled back, the region
+  remains disposed, and user cleanup errors from that rollback still surface
+- a render failure is terminal for the region - see
+  [Region render failures](#region-render-failures)
 - returns a cleanup that disposes every row and removes the anchors
 
 Use `options.before` to insert the list before an existing child of `parent`.
+
+## Region parents
+
+A region holds on to its `parent` for as long as it lives, so `parent` has to
+stay the container that actually holds the anchors.
+
+An ordinary `DocumentFragment` does not qualify: inserting a fragment moves its
+children out and leaves it empty, so the anchors end up in the destination while
+the region still points at the fragment. `when()` and `each()` therefore reject
+a `DocumentFragment` parent with an error, instead of letting the region break
+on its first swap.
+
+```js
+// ✗ throws: the region would be stranded once the fragment is inserted
+const row = document.createDocumentFragment();
+when(row, open, renderDetail);
+
+// ✓ anchor to an element inside the fragment - it travels with the row
+const row = document.createDocumentFragment();
+const slot = document.createElement("div");
+row.append(slot);
+when(slot, open, renderDetail);
+```
+
+This constrains the region *parent* only. Returning a `DocumentFragment` **from**
+a `render` or `fallback` callback stays fully supported: its children are adopted
+and tracked individually, so building a row in a fragment and handing it to
+`each()` works as before. A `ShadowRoot` is also a valid parent, because it never
+empties.
+
+## Region render failures
+
+A render failure is terminal for the region's structural reconciliation. On an
+initial render, the partially created scope and anchors are removed before the
+error is rethrown because no cleanup handle can be returned. During a reactive
+update, the failed incoming scope is disposed, the controlling effect stops,
+and the region must be disposed and recreated before retrying.
+
+Already-committed content is not otherwise touched. `when()` disposes its
+outgoing branch before rendering the incoming branch, so nothing remains after
+a failed swap. `each()` defers row removal until every new row renders, so its
+previous rows remain and their own bindings keep updating until the region is
+disposed.
 
 ## Static Values vs Accessors
 

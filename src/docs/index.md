@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Overview"
-publicationDate: "2026-07-21"
+publicationDate: "2026-09-19"
 tags:
   - Getting started
 excerpt: "domjuggler is a tiny, fine-grained reactive library for enhancing server-rendered HTML - no bundler, no framework."
@@ -11,7 +11,7 @@ ogUrl: "https://domjuggler.com/docs"
 next: "/docs/getting-started"
 nextTitle: "Getting started"
 ---
-This docs folder is the learning path and reference for `domjuggler`.
+This documentation is the learning path and reference for `domjuggler`.
 
 ## Start Here
 
@@ -36,16 +36,15 @@ JavaScript-owned single-page app when you want one.
   and rescanning inserted HTML.
 - [TypeScript](/docs/typescript) covers typing signals, bindings, and island
   props - the types ship with the package, so no `@types` install is needed.
-- [API Reference](/docs/api) lists every public function and type.
+- [API Reference](/docs/api) is the canonical public-surface reference and lists
+  every public function and type.
 - [Architecture](/docs/architecture) explains package boundaries and internal
   design choices.
-- [Technical Reading Path](/docs/technical-tutorial) points maintainers through
-  the codebase in a sensible order.
-- [Technical Deep Dive](/docs/technical-deep-dive) keeps the longer source-tree
-  walkthrough.
-- [Code Tour](/docs/code-tour) is a hands-on, foundation-first curriculum for
-  reading the whole source - each phase pairs a file with a trace, an
-  experiment, and the test that locks it in.
+
+The [API Reference](/docs/api) is canonical for exact API contracts; the public
+JSDoc summarises the same surface more tightly for editor hover.
+[Architecture](/docs/architecture) covers the internal design and the invariants
+the implementation relies on.
 
 ## What's Included
 
@@ -58,6 +57,12 @@ JavaScript-owned single-page app when you want one.
 - anchored keyed `each()` list regions
 - host-agnostic islands scanning, scheduling, hydration, cleanup, and retry
 - islands `onError` reporting for scheduled background failures, and `load` /
-  `idle` / `visible` / `media` activation strategies
+  `idle` / `visible` / `media` activation strategies with configurable idle
+  timeout and visibility root margin
 
-Live examples are available on the [Examples](/examples) page.
+Live website demos are on the [Examples](/examples) page.
+
+The library repository also provides runnable examples under
+[`examples/`](https://github.com/domjuggler/domjuggler/tree/main/examples). The eight Vite examples run with
+`npm run examples:dev`; the static no-bundler demos run with
+`npm run examples:static` after syncing the drop-in build.

@@ -49,7 +49,7 @@
           Point domjuggler at server-rendered markup and it <strong>enhances</strong>
           what's already on the page - keep your SEO, ship less JS, and never fight a
           hydration mismatch. Need the client to own a region instead?
-          <strong>mount()</strong> renders it from scratch. Same primitives drive
+          <strong>mount()</strong> clears the container, then your setup builds its contents. Same primitives drive
           progressive enhancement, standalone widgets, and full SPAs - you pick the
           boundary.
         </p>
@@ -120,7 +120,7 @@ const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></span>
           <h3 class="feature-card__title">Fine-grained signals</h3>
-          <p class="feature-card__text">Pull-based <code>signal</code> / <code>memo</code> / <code>effect</code> graph updates exactly the nodes that changed - no diffing, no re-renders.</p>
+          <p class="feature-card__text">A push-pull <code>signal</code> / <code>memo</code> / <code>effect</code> graph drives targeted DOM bindings, with lazy memos and synchronous updates.</p>
         </article>
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/></svg></span>
@@ -145,7 +145,7 @@ const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
         <article class="feature-card">
           <span class="feature-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
           <h3 class="feature-card__title">Tiny &amp; fast</h3>
-          <p class="feature-card__text">~5&nbsp;KB gzipped, zero dependencies. The whole reactive core fits in your head.</p>
+          <p class="feature-card__text">About 6&nbsp;KB gzipped for the standalone build, with zero runtime dependencies. Import the core alone when you only need reactivity.</p>
         </article>
       </div>
     </div>

@@ -1,7 +1,7 @@
 # domjuggler.com
 
-The documentation website for [domjuggler](https://github.com/domjuggler/domjuggler)
-- **built with domjuggler, Harold, and UI Potion**. Every interactive surface (theme toggle, sidebar
+The documentation website for [domjuggler](https://github.com/domjuggler/domjuggler) -
+**built with domjuggler, Harold, and UI Potion**. Every interactive surface (theme toggle, sidebar
 drawer, scroll-spy TOC, ⌘K command palette, copy buttons, tabs, and the live
 demo islands) runs on domjuggler itself. No UI framework, no bundler.
 
@@ -53,13 +53,19 @@ src/
 ## Updating the vendored domjuggler
 
 `src/assets/js/domjuggler.js` is the standalone build, committed as a vendor
-file (like `lunr.js`). To update, re-copy it from a new domjuggler release:
+file (like `lunr.js`). The current copy is built from library revision
+`6ec0489f4bba8e7aae180bd54f509eb85dda91e6`. To update, copy a freshly built
+artifact from the same revision as the documentation:
 
 ```bash
 cp ../domjuggler/dist/standalone/domjuggler.js src/assets/js/domjuggler.js
 ```
 
-No npm dependency, no build step - Harold just copies it into `build/`.
+No npm dependency or library compilation in the website build - Harold copies
+the vendor file into `build/`.
+
+The docs pages mirror the library's Markdown docs; the sync rules live in
+[AGENTS.md](./AGENTS.md).
 
 ## Deploy
 

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Lifecycle & cleanup"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Concepts
 excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
@@ -61,6 +61,14 @@ delivers them to the no-bundler audience at zero production cost, so this is
 the one ownership misuse the runtime does not report. Register cleanups
 synchronously in the setup, as shown below.
 
+User cleanup callbacks invoked by domjuggler are teardown boundaries: while one
+runs, domjuggler clears both dependency-tracking and owner context. Signal reads
+in a cleanup cannot become dependencies of the effect or memo that triggered
+teardown, and a nested `onCleanup()` has no owner and is silently dropped. Set
+up nested resources and register their cleanup before teardown begins, or
+manage them explicitly from the callback. This includes cleanup returned by an
+island `init()`.
+
 `memo()`, `batch()`, and `untrack()` also have synchronous tracking or
 scheduling windows. Avoid async callbacks there: only work before the first
 `await` is memo-tracked, batched, or untracked.
@@ -80,27 +88,38 @@ const cleanup = enhance(form, () => {
     request?.abort();
     request = new AbortController();
 
-    await saveForm({ signal: request.signal });
+    try {
+      await saveForm({ signal: request.signal });
+    } catch (error) {
+      // Aborting is what disposal and the next submit are *for*, so the
+      // AbortError it raises is expected and swallowed here.
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+
+      console.error(error);
+    }
   });
 });
 ```
 
-Island `init()` is the deliberate exception: the islands runtime awaits its
-result and owns the cleanup it eventually returns. When a disposed async init is
-replaced, the replacement waits for the stale init and its cleanup to settle so
-old teardown cannot undo the newer instance. Prefer starting cancellable async
-work inside a synchronous `mount()` / `enhance()` scope so disposal can abort it
-immediately; an `init()` promise that never settles also delays its replacement.
+Nothing observes the promise an async listener returns, so the listener has to
+handle its own rejections - including the `AbortError` the cleanup above
+deliberately causes. Leaving it uncaught turns every disposal into an unhandled
+rejection. [Cancellable Async Work](/docs/recipes#cancellable-async-work) shows the
+same shape with stale-result guards and a status message.
+
+Island `init()` is synchronous too. The runtime owns the cleanup it returns;
+start cancellable async work inside a synchronous `mount()` / `enhance()` scope
+so disposal can abort it immediately. Module `resolve()` remains asynchronous,
+and token guards prevent a stale resolved module from initializing a disposed
+generation.
 
 ## Who Owns Cleanup?
 
 <table>
   <thead>
-    <tr>
-      <th>Work</th>
-      <th>Inside <code>enhance()</code> / <code>mount()</code> / <code>root()</code></th>
-      <th>Outside an owner scope</th>
-    </tr>
+    <tr><th>Work</th><th>Inside <code>enhance()</code> / <code>mount()</code> / <code>root()</code></th><th>Outside an owner scope</th></tr>
   </thead>
   <tbody>
     <tr><td><code>enhance()</code> / <code>mount()</code></td><td>scope and setup-returned cleanup are owned</td><td>keep returned cleanup</td></tr>
@@ -160,21 +179,35 @@ enhance(rowEl, () => {
 
 Use `enhance()` when the HTML already exists and should stay visible.
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { attr, classList, enhance, on, prop, style, text } from "domjuggler/dom";
 
 const [open, setOpen] = signal(false);
 const [saving] = signal(false);
 
+const demo = document.querySelector("#demo");
+
+if (!demo) {
+  throw new Error("Expected the #demo element.");
+}
+
 // #demo is the existing element you pass in; root is that same element.
-const cleanup = enhance(document.querySelector("#demo"), (root) => {
+const cleanup = enhance(demo, (root) => {
   const button = root.querySelector("button"); // <button>
   const panel = root.querySelector(".panel"); // .panel element
+
+  // style() writes inline CSS, so the panel has to be an HTMLElement.
+  if (!button || !(panel instanceof HTMLElement)) {
+    return;
+  }
 
   text(button, () => (open() ? "Close" : "Open"));
   attr(button, "aria-expanded", () => (open() ? "true" : "false"));
   prop(button, "disabled", saving);
+  // Visibility is what makes the announced state true; the class and the
+  // custom property are hooks for your own CSS.
+  prop(panel, "hidden", () => !open());
   classList(panel, () => ({ "is-open": open() }));
   style(panel, () => ({ "--opacity": open() ? 1 : 0 }));
 
@@ -198,13 +231,19 @@ remains safe and does not run setup cleanup twice.
 
 Use `mount()` when JavaScript owns the container contents.
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
 const [count, setCount] = signal(0);
 
-const cleanup = mount(document.querySelector("#app"), (root) => {
+const app = document.querySelector("#app");
+
+if (!app) {
+  throw new Error("Expected the #app container.");
+}
+
+const cleanup = mount(app, (root) => {
   const button = document.createElement("button");
   const label = document.createElement("span");
 
@@ -220,7 +259,11 @@ cleanup();
 ```
 
 `mount()` clears existing children before setup. If setup throws, `mount()` does
-not restore those children.
+not restore those children. Calling its cleanup disposes the mounted scope
+without clearing the container or restoring old DOM. DOM appended directly by
+setup stays in place and inert; remove or replace it separately when the
+application no longer needs it. Owned `when()` / `each()` regions remove their
+content and anchors on disposal.
 
 ## Standalone Bindings
 
@@ -249,15 +292,21 @@ active branch or list row runs inside its own owner scope.
 
 - swapping a `when()` branch disposes the previous branch's effects, cleanups,
   and DOM before the next branch renders
-- if a new `when()` branch throws while rendering, its partial scope is
-  disposed, the region remains empty, and the controlling effect stops; dispose
-  and recreate the region before retrying
+- if an incoming branch or row throws during a reactive update, its partial
+  scope is disposed and structural reconciliation stops; `when()` remains empty,
+  while `each()` keeps its previously committed rows and their bindings alive.
+  Dispose and recreate the region before retrying
+- if a later `when()` condition, render, fallback, or outgoing branch cleanup
+  calls the region's own cleanup, the current swap stops, any in-progress scope
+  is rolled back, and the disposed region stays empty
 - removing an `each()` item disposes that row's scope; cleanup registered inside
   a row (timers, `onCleanup()`, listeners) runs when that row is removed, not
   only when the whole list is disposed
 - inside `enhance()`, `mount()`, or `root()`, the whole region - anchors,
   controlling effect, and any active branch or rows - is torn down when the
-  surrounding scope disposes, so you do not need to call the region cleanup
+  surrounding scope disposes, so you do not need to call the region cleanup;
+  that owner path runs the same idempotent teardown, so calling the region
+  cleanup later is a no-op
 - outside a scope, keep the cleanup returned by `when()` / `each()` and call it
   before removing the parent
 - teardown is best-effort: if a branch or row cleanup throws, the remaining
@@ -268,12 +317,16 @@ active branch or list row runs inside its own owner scope.
 <ul data-todos></ul>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { each, enhance, text } from "domjuggler/dom";
 
 const list = document.querySelector("[data-todos]"); // the <ul> you pass in
 const [items] = signal([{ id: 1, label: "First" }]);
+
+if (!list) {
+  throw new Error("Expected the todo list.");
+}
 
 const cleanup = enhance(list, (scope) => {
   each(
@@ -282,7 +335,7 @@ const cleanup = enhance(list, (scope) => {
     (item) => item.id, // key
     (item) => {
       const li = document.createElement("li"); // row node returned to each()
-      text(li, item.label); // rendered once per key
+      text(li, () => item().label); // live same-key item
       return li;
     },
   );
@@ -300,13 +353,24 @@ clean up than one listener per button.
 ```js
 const cleanup = enhance(document.querySelector("#toolbar"), (root) => {
   on(root, "click", (event) => {
-    const button = event.target.closest("button[data-action]");
+    // event.target is an EventTarget - narrow it before using Element APIs.
+    const target = event.target;
 
-    if (!button || !root.contains(button)) {
+    if (!(target instanceof Element)) {
       return;
     }
 
-    runAction(button.dataset.action);
+    const button = target.closest("button[data-action]");
+
+    if (!(button instanceof HTMLElement) || !root.contains(button)) {
+      return;
+    }
+
+    const action = button.dataset.action;
+
+    if (action) {
+      runAction(action);
+    }
   });
 });
 
@@ -365,7 +429,7 @@ cleanup();
 
 The island runtime owns cleanup returned by each island module.
 
-```js
+```js verify
 import { createIslandRuntime } from "domjuggler/islands";
 
 const runtime = createIslandRuntime({
@@ -374,24 +438,24 @@ const runtime = createIslandRuntime({
     if (!/^[a-z0-9-]+$/.test(name)) {
       throw new Error(`Invalid island name: ${name}`);
     }
-    return import(`/islands/${name}.js`);
+    return import(`./islands/${name}.js`);
   },
 });
 
-const cleanup = runtime.start(document);
+const cleanup = runtime.scan(document);
 
-// Later, dispose islands discovered by this start() call:
+// Later, dispose islands discovered by this scan() call:
 cleanup();
 
-// Or dispose everything tracked by this runtime:
+// Or invalidate every generation this runtime tracks:
 runtime.destroy();
 ```
 
 Island modules should return cleanup from `mount()` or `enhance()`. Cleanup
-handles returned by `start()` and `scan()` are generation-aware: an old handle
+handles returned by `scan()` are generation-aware: an old handle
 cannot dispose a later hydration of the same element.
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { mount, on, text } from "domjuggler/dom";
 
@@ -452,6 +516,45 @@ const stop = text(label, count);
 stop();
 ```
 
+### Removing Island DOM Without Disposing Its Generation
+
+```js
+// Bad: the runtime still owns this element.
+routeContainer.replaceChildren();
+```
+
+Do this instead:
+
+```js
+const cleanup = runtime.scan(routeContainer);
+
+// Later, when the route is replaced:
+cleanup();
+routeContainer.replaceChildren();
+```
+
+The island runtime tracks its generations strongly, so it can enumerate them in
+`destroy()`. A generation you never dispose keeps its host reachable for the
+runtime's lifetime, even after you remove that host from the document:
+scheduling machinery can retain the host until activation or disposal, and an
+active generation still holds its cleanup.
+
+Disposal cancels the schedule, tears down the active island, and invalidates
+the generation so nothing stale can initialize. A module request already in
+flight is invalidated rather than aborted: the runtime removes that request's
+bookkeeping once it settles, and a `resolve()` promise that never settles can
+keep its captured state reachable indefinitely - behaviorally inert after
+invalidation, although that state does remain reachable.
+
+A `scan()` cleanup acts on only the generations that scan discovered;
+`destroy()` acts on every current generation. An island brought up by
+`hydrate(element)` has no cleanup handle of its own, so its cleanup runs
+through `dispose(element)` or `destroy()` - or through a later `scan()` cleanup
+that discovered the same live generation. `dispose(element)` is the only
+*targeted* release for an island the runtime's selector excludes - which is the
+usual reason to call `hydrate()` in the first place. `destroy()` reaches one
+too, but only by tearing down every other island with it.
+
 ### Creating Timers Without `onCleanup()`
 
 ```js
@@ -489,5 +592,5 @@ Before removing or replacing DOM, ask:
 - Did I create a `when()` or `each()` region outside a scope? Call its cleanup.
 - Did I create timers, observers, sockets, or third-party widgets? Register or
   call their cleanup.
-- Did an island runtime discover this DOM? Call the scan/start cleanup or
+- Did an island runtime discover this DOM? Call the scan cleanup or
   `runtime.destroy()`.

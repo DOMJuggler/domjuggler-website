@@ -170,15 +170,23 @@ const dispose = root((dispose) =&gt; {
         <span class="section__eyebrow">02 Islands</span>
         <h2 class="section__title">Then defer hydration with islands</h2>
         <p class="section__lead">
-          Islands use the same domjuggler APIs, but the page first starts an
-          island runtime. The runtime scans HTML markers, imports modules from
-          an allowlist, calls each module's <code>init()</code>, and owns a valid
-          cleanup returned by that module. An island may instead return
-          <code>null</code> or <code>undefined</code> when no cleanup is needed.
+          Islands use the same domjuggler APIs, but a small runtime decides when
+          each one starts. Every island needs marked-up HTML, a module that
+          exports <code>init()</code>, and one runtime started by the page. The
+          <a href="/docs/islands">Islands guide</a> has the full contract; here is
+          how the Counter demo below starts:
         </p>
       </div>
 
-      <details class="example-setup">
+      <ol class="island-steps">
+        <li>The HTML marks the island: <code>data-island="counter"</code> names its module, <code>data-client="visible"</code> says when it starts (the others are <code>load</code>, the default, <code>idle</code>, and <code>media</code>), and the optional <code>data-props</code> holds JSON for <code>init()</code>.</li>
+        <li>The page entry creates one runtime and calls <code>runtime.scan(document)</code>, which finds every <code>[data-island]</code> element and schedules it.</li>
+        <li>When the strategy fires - for Counter, when it scrolls into view - the runtime calls your <code>resolve("counter")</code>, which looks the name up in an allowlist and imports that module.</li>
+        <li>The runtime calls the module's <code>init(element, props)</code>, with <code>props</code> parsed from <code>data-props</code>. <code>init()</code> must be synchronous; start async work inside it.</li>
+        <li><code>init()</code> returns a cleanup function (Counter returns the one from <code>enhance()</code>), or <code>null</code> or <code>undefined</code> when there is nothing to clean up. The runtime runs it when the island is disposed.</li>
+      </ol>
+
+      <details class="example-setup" open>
         <summary>Page bootstrap shared by the island demos</summary>
         <p class="code-pair__label">HTML - load the page entry after the import map</p>
         <pre><code class="language-html">&lt;script type="importmap"&gt;
@@ -189,7 +197,7 @@ const dispose = root((dispose) =&gt; {
 }
 &lt;/script&gt;
 &lt;script type="module" src="/assets/js/main.js"&gt;&lt;/script&gt;</code></pre>
-        <p class="code-pair__label">JS - /assets/js/main.js starts the island runtime once</p>
+        <p class="code-pair__label">JS - the part of /assets/js/main.js that starts the island runtime once</p>
         <pre><code class="language-js">import { root, onCleanup, createIslandRuntime } from "domjuggler";
 
 const ISLANDS = {
@@ -207,13 +215,13 @@ root(() =&gt; {
       if (!load) throw new Error("Unknown island: " + name);
       return load();
     },
-    // Scheduled start()/scan() failures arrive here; direct hydrate() rejects.
+    // Scan-owned failures arrive here; caller-owned hydrate() rejects.
     onError: (error, element, name) =&gt; {
       console.error("[island:" + (name ?? "?") + "]", error);
     },
   });
 
-  const cleanupIslands = runtime.start(document);
+  const cleanupIslands = runtime.scan(document);
   onCleanup(cleanupIslands);
 });</code></pre>
       </details>
@@ -223,7 +231,7 @@ root(() =&gt; {
         <!-- Counter -->
         <section class="demo" data-island="counter" data-client="visible" data-props='{"start":3}'>
           <div class="demo__head">
-            <div><h3 class="demo__title">Counter</h3><p class="demo__desc">signal + effect + on</p></div>
+            <div><h3 class="demo__title">Counter</h3><p class="demo__desc">signal + text + on</p></div>
             <span class="demo__badge">Hydrates when visible</span>
           </div>
           <div class="demo__stage">
@@ -237,7 +245,7 @@ root(() =&gt; {
           </div>
           <details class="demo__source">
             <summary>View source</summary>
-            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <p class="code-pair__label">Page HTML (simplified) - island marker and fallback UI</p>
             <pre><code class="language-html">&lt;section class="demo" data-island="counter" data-client="visible" data-props='{"start":3}'&gt;
   &lt;div class="demo__stage"&gt;
     &lt;div class="widget-count" data-js-count&gt;3&lt;/div&gt;
@@ -249,12 +257,18 @@ root(() =&gt; {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module - /assets/js/islands/counter.js (shown in full)</p>
-            <pre><code class="language-js">// The runtime calls init(element, props) when this island ACTIVATES. The timing
-// comes from data-client (here "visible" - on scroll into view); props comes
-// from data-props JSON, which can be ANY JSON value - validate before reading.
-// Returning enhance()'s cleanup hands ownership to the runtime. init() may
-// also return null/undefined; any other value is a hydration failure.
+            <p class="code-pair__label">Island module - /assets/js/islands/counter.js (complete file)</p>
+            <pre><code class="language-js">// Island module: counter.
+//
+// The island runtime calls init(element, props) when this island ACTIVATES.
+// Activation timing comes from the markup's data-client (here "visible" - when
+// the element scrolls into view). props is parsed from data-props JSON, which
+// can be ANY JSON value - validate it before reading fields.
+//
+// Returning the cleanup from enhance() hands ownership to the runtime, which
+// calls it on runtime.destroy(). init() may also return null/undefined when no
+// cleanup is needed; any other return value is a hydration failure.
+
 import { enhance, signal, text, on } from "domjuggler";
 
 function readStart(props) {
@@ -264,7 +278,8 @@ function readStart(props) {
 }
 
 export function init(el, props) {
-  // enhance() owns every binding + listener inside it - torn down on cleanup.
+  // enhance() binds behaviour to the existing markup and OWNS every binding and
+  // listener created inside it - they are torn down automatically on cleanup.
   return enhance(el, (scope) =&gt; {
     const start = readStart(props); // from data-props
     const [count, setCount] = signal(start);
@@ -300,7 +315,7 @@ export function init(el, props) {
           </div>
           <details class="demo__source">
             <summary>View source</summary>
-            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <p class="code-pair__label">Page HTML (simplified) - island marker and fallback UI</p>
             <pre><code class="language-html">&lt;section class="demo" data-island="reactive-bindings" data-client="visible"&gt;
   &lt;div class="demo__stage"&gt;
     &lt;input
@@ -317,9 +332,12 @@ export function init(el, props) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module - /assets/js/islands/reactive-bindings.js (shown in full)</p>
-            <pre><code class="language-js">// One signal (name) drives three bindings. Each text() accessor re-runs only
+            <p class="code-pair__label">Island module - /assets/js/islands/reactive-bindings.js (complete file)</p>
+            <pre><code class="language-js">// Island module: reactive bindings.
+//
+// One signal (name) drives two text bindings. Each text() accessor re-runs only
 // when name() actually changes - that is the "fine-grained" part.
+
 import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el) {
@@ -356,7 +374,7 @@ export function init(el) {
           </div>
           <details class="demo__source">
             <summary>View source</summary>
-            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <p class="code-pair__label">Page HTML (simplified) - island marker and fallback UI</p>
             <pre><code class="language-html">&lt;section class="demo" data-island="dynamic-list" data-client="visible"&gt;
   &lt;div class="demo__stage"&gt;
     &lt;form data-js-form&gt;
@@ -367,12 +385,17 @@ export function init(el) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module - /assets/js/islands/dynamic-list.js (shown in full)</p>
-            <pre><code class="language-js">// each(parent, list, key, render) reconciles by KEY (here item.id, not the array
-// index), so each row keeps its DOM across add / remove / reorder. Keys must be
-// unique; a duplicate throws before reconciliation changes the committed DOM.
-// A row's "Remove" listener is owned by that row and torn down when it leaves.
-import { enhance, signal, each, when, on } from "domjuggler";
+            <p class="code-pair__label">Island module - /assets/js/islands/dynamic-list.js (complete file)</p>
+            <pre><code class="language-js">// Island module: a keyed list with each().
+//
+// each(parent, list, key, render) reconciles the list by KEY (here item.id, not
+// the array index), so each row keeps its own DOM across add / remove / reorder.
+// Keys must be unique; a duplicate throws before reconciliation changes the
+// committed DOM.
+// Everything created inside a row's render - including its "Remove" listener -
+// is owned by that row's scope and torn down when the row leaves the list.
+
+import { enhance, signal, each, when, on, text } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) =&gt; {
@@ -400,19 +423,19 @@ export function init(el) {
     }
 
     if (list) {
-      // render(item) runs once per key; per-item updates come from signals it closes over.
+      // render runs once per key; item() supplies the current row value.
       each(list, items, (item) =&gt; item.id, (item) =&gt; {
         const li = document.createElement("li");
         li.className = "widget-list__item";
 
         const label = document.createElement("span");
-        label.textContent = item.label;
+        text(label, () =&gt; item().label);
 
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "Remove";
         on(remove, "click", () =&gt; {
-          setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item.id));
+          setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item().id));
         });
 
         li.append(label, remove);
@@ -450,7 +473,7 @@ export function init(el) {
           </div>
           <details class="demo__source">
             <summary>View source</summary>
-            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <p class="code-pair__label">Page HTML (simplified) - island marker and fallback UI</p>
             <pre><code class="language-html">&lt;section class="demo" data-island="async-data" data-client="visible"&gt;
   &lt;div class="demo__stage"&gt;
     &lt;button type="button" data-js-load&gt;Load a fact&lt;/button&gt;
@@ -459,24 +482,38 @@ export function init(el) {
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module - /assets/js/islands/async-data.js (shown in full)</p>
-            <pre><code class="language-js">// A signal models the request state ("idle" | "loading" | "done"). The in-flight
-// request is a resource domjuggler didn't create, so it's cancelled in
+            <p class="code-pair__label">Island module - /assets/js/islands/async-data.js (complete file)</p>
+            <pre><code class="language-js">// Island module: async loading with a reactive status.
+//
+// A signal models the request state ("idle" | "loading" | "done"). Latency is
+// simulated so the demo needs no network. Lifecycle lesson: the in-flight
+// request is a resource domjuggler did not create, so it is cancelled in
 // onCleanup() - which runs if the island is torn down mid-request.
 import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
 
 const FACTS = [
-  "domjuggler enhances HTML instead of replacing it.",
-  "Signals are pull-based - readers subscribe on access.",
+  "enhance() keeps existing HTML in place.",
+  "Signal reads track dependencies; writes notify their subscribers.",
   "each() keeps a row's DOM across reorders via its key.",
 ];
 
 // A cancelable delay, standing in for fetch(url, { signal }).
 function wait(ms, signal) {
   return new Promise((resolve) =&gt; {
-    if (signal.aborted) return resolve();
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+
     const id = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () =&gt; { clearTimeout(id); resolve(); }, { once: true });
+    signal.addEventListener(
+      "abort",
+      () =&gt; {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
   });
 }
 
@@ -490,7 +527,9 @@ export function init(el) {
     let pendingRequest = null;
 
     // Cancel any in-flight request when this island is disposed.
-    onCleanup(() =&gt; pendingRequest?.abort());
+    onCleanup(() =&gt; {
+      pendingRequest?.abort();
+    });
 
     if (statusEl) {
       text(statusEl, () =&gt; state());
@@ -503,16 +542,20 @@ export function init(el) {
 
         const controller = new AbortController();
         pendingRequest = controller;
+
         setState("loading");
         if (output) output.textContent = "Loading…";
 
         try {
           await wait(600 + Math.random() * 600, controller.signal);
           if (controller.signal.aborted) return;
+
           if (output) output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
           setState("done");
         } finally {
-          if (pendingRequest === controller) pendingRequest = null;
+          if (pendingRequest === controller) {
+            pendingRequest = null;
+          }
         }
       });
     }
@@ -535,16 +578,18 @@ export function init(el) {
           </div>
           <details class="demo__source">
             <summary>View source</summary>
-            <p class="code-pair__label">Page HTML - island marker and fallback UI</p>
+            <p class="code-pair__label">Page HTML (simplified) - island marker and fallback UI</p>
             <pre><code class="language-html">&lt;section class="demo" data-island="lazy-panel" data-client="idle"&gt;
   &lt;div class="demo__stage"&gt;
     &lt;p data-js-when&gt;Not hydrated yet.&lt;/p&gt;
     &lt;span class="demo__pending"&gt;waiting for idle…&lt;/span&gt;
   &lt;/div&gt;
 &lt;/section&gt;</code></pre>
-            <p class="code-pair__label">Island module - /assets/js/islands/lazy-panel.js (shown in full)</p>
-            <pre><code class="language-js">// data-client="idle" tells the runtime to activate this island after first
-// paint, when the browser is idle (requestIdleCallback, with a timeout fallback).
+            <p class="code-pair__label">Island module - /assets/js/islands/lazy-panel.js (complete file)</p>
+            <pre><code class="language-js">// Island module: lazy panel.
+//
+// data-client="idle" uses requestIdleCallback when available, or a short
+// timer fallback. It stamps the activation time to show when init() ran.
 import { enhance } from "domjuggler";
 
 export function init(el) {
@@ -552,7 +597,7 @@ export function init(el) {
     const target = scope.querySelector("[data-js-when]");
     if (target) {
       const time = new Date().toLocaleTimeString();
-      target.textContent = `Hydrated at ${time}, after the browser went idle.`;
+      target.textContent = `Hydrated at ${time} using the idle strategy.`;
     }
     el.setAttribute("data-hydrated", "");
   });

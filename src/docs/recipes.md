@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Recipes"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Guides
 excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
@@ -25,7 +25,7 @@ Common user-facing patterns, each using the public API.
 </section>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { enhance, on, text } from "domjuggler/dom";
 
@@ -55,13 +55,13 @@ if (root) {
 ```html
 <section data-disclosure>
   <button type="button" aria-expanded="false">Open</button>
-  <div class="panel" style="width: 100%">Panel content</div>
+  <div class="panel" hidden style="width: 100%">Panel content</div>
 </section>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
-import { attr, classList, enhance, on, style, text } from "domjuggler/dom";
+import { attr, classList, enhance, on, prop, style, text } from "domjuggler/dom";
 
 const root = document.querySelector("[data-disclosure]");
 
@@ -70,14 +70,18 @@ if (root) {
 
   enhance(root, (scope) => {
     const button = scope.querySelector("button");
+    // style() writes inline CSS, so the panel has to be an HTMLElement.
     const panel = scope.querySelector(".panel");
 
-    if (!button || !panel) {
+    if (!button || !(panel instanceof HTMLElement)) {
       return;
     }
 
     text(button, () => (open() ? "Close" : "Open"));
     attr(button, "aria-expanded", () => (open() ? "true" : "false"));
+    // Visibility is what makes the announced state true. The class and the
+    // custom property are hooks for your own CSS, not a substitute for it.
+    prop(panel, "hidden", () => !open());
     classList(panel, () => ({ "is-open": open() }));
     style(panel, () => ({ "--panel-opacity": open() ? 1 : 0 }));
 
@@ -96,9 +100,13 @@ Use `prop()` for live disabled state.
 </form>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { enhance, on, prop, text } from "domjuggler/dom";
+
+async function saveForm() {
+  // Your request goes here.
+}
 
 const form = document.querySelector("[data-save-form]"); // the <form> you pass in
 
@@ -107,9 +115,10 @@ if (form) {
 
   enhance(form, (scope) => {
     // scope is the same <form>; query its children from it.
-    const button = scope.querySelector("button[type='submit']"); // <button type=submit>
+    const button = scope.querySelector("button[type='submit']");
 
-    if (!button) {
+    // prop() writes an IDL property, so narrow to the concrete element type.
+    if (!(button instanceof HTMLButtonElement)) {
       return;
     }
 
@@ -122,6 +131,10 @@ if (form) {
 
       try {
         await saveForm();
+      } catch (error) {
+        // Nothing observes an async listener's promise, so a failed save
+        // would otherwise surface only as an unhandled rejection.
+        console.error(error);
       } finally {
         setSaving(false);
       }
@@ -140,21 +153,37 @@ if (form) {
 </div>
 ```
 
-```js
+```ts verify
 import { enhance, on } from "domjuggler/dom";
+
+function runAction(action: string): void {
+  console.log(action);
+}
 
 const toolbar = document.querySelector("[data-toolbar]"); // the <div> you pass in
 
 if (toolbar) {
   enhance(toolbar, (scope) => {
     on(scope, "click", (event) => {
-      const button = event.target.closest("button[data-action]"); // clicked <button>
+      // event.target is an EventTarget - narrow it before reaching for
+      // Element APIs. It is not always the element you attached to.
+      const target = event.target;
 
-      if (!button || !scope.contains(button)) {
+      if (!(target instanceof Element)) {
         return;
       }
 
-      runAction(button.dataset.action);
+      const button = target.closest("button[data-action]"); // clicked <button>
+
+      if (!(button instanceof HTMLElement) || !scope.contains(button)) {
+        return;
+      }
+
+      const action = button.dataset.action;
+
+      if (action) {
+        runAction(action);
+      }
     });
   });
 }
@@ -164,7 +193,7 @@ This creates one listener instead of one listener per button.
 
 ## Standalone Binding Outside A Scope
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { on, text } from "domjuggler/dom";
 
@@ -191,7 +220,7 @@ Outside `enhance()`, `mount()`, or `root()`, keep returned cleanups.
 <div data-clock><time></time></div>
 ```
 
-```js
+```js verify
 import { onCleanup } from "domjuggler/core";
 import { enhance, text } from "domjuggler/dom";
 
@@ -223,7 +252,7 @@ widgets.
 
 Create one module that owns the signal.
 
-```js
+```js verify
 // counter-store.js
 import { signal } from "domjuggler/core";
 
@@ -276,8 +305,8 @@ import { createIslandRuntime } from "domjuggler/islands";
 import DOMPurify from "dompurify";
 
 const islands = {
-  counter: () => import("/islands/counter.js"),
-  "lazy-panel": () => import("/islands/lazy-panel.js"),
+  counter: () => import("./islands/counter.js"),
+  "lazy-panel": () => import("./islands/lazy-panel.js"),
 };
 
 const runtime = createIslandRuntime({
@@ -296,22 +325,55 @@ const runtime = createIslandRuntime({
   },
 });
 
-runtime.start(document);
+const cleanupPage = runtime.scan(document);
 
 const results = document.querySelector("#results");
 
-async function insertResults() {
+// Snapshot whatever islands the server already rendered into #results. The
+// page scan above activated them; this handle is what releases them when the
+// first replacement removes their DOM.
+let cleanupResults = runtime.scan(results);
+
+async function replaceResults() {
   const html = await fetch("/results").then((response) => response.text());
 
   // Sanitize HTML you did not author before it touches the live DOM.
-  results.append(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }));
+  const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
 
-  runtime.scan(results);
+  // Scan the fragment, not the container. Appending it empties it, so this is
+  // the only moment the inserted subtree is addressable on its own - and a
+  // plain DocumentFragment is the one detached root a scanned island may
+  // hydrate from before insertion.
+  const cleanupInserted = runtime.scan(fragment);
+
+  // Release the previous batch before its elements leave the DOM: the runtime
+  // holds hydrated elements until a scan cleanup, dispose(), or destroy()
+  // lets go, so removing them alone would strand their islands.
+  cleanupResults();
+  results.replaceChildren(fragment);
+  cleanupResults = cleanupInserted;
 }
 ```
 
-`scan()` accepts any `ParentNode`, so you can scan only the new subtree. The
-sanitizer (here [DOMPurify](https://github.com/cure53/DOMPurify)) is your
+Every `scan()` handle is a snapshot of the generations *that call* discovered.
+`cleanupPage()` therefore covers the islands present when the page was scanned,
+not the ones a later replacement inserts, which is why the results batch needs
+a handle of its own. Handles may overlap freely: once one of them releases a
+generation, any other handle still holding it finds the token gone and no-ops.
+
+Scanning the container after insertion works too, with one difference worth
+knowing: hydration is deduplicated, discovery is not. An island that is already
+active or scheduled is not reinitialized, but it is still collected - so a
+container rescan hands back a handle covering the rows that were already there
+along with the new ones. That is a reasonable way to keep one handle for the
+whole container. It just cannot help the outgoing batch, which by then is
+already detached.
+
+A handle is not the only way to release an island - `dispose(element)` targets
+one, `destroy()` takes down every generation in the runtime. What the handle
+adds is scope: it releases one batch without disturbing the rest of the page.
+
+The sanitizer (here [DOMPurify](https://github.com/cure53/DOMPurify)) is your
 dependency, not domjuggler's. Treat both the fetched HTML and its island
 markers as untrusted - see
 [Treat island names and props as untrusted](/docs/islands#treat-island-names-and-props-as-untrusted).
@@ -328,7 +390,7 @@ on each swap.
 </section>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { enhance, on, text, when } from "domjuggler/dom";
 
@@ -363,9 +425,10 @@ if (panel) {
 The branch re-renders only when the boolean actually flips, so unrelated signal
 changes leave the open panel - and any state inside it - untouched.
 
-If a branch throws during a later flip, `when()` disposes its partial scope and
-leaves the anchored region empty. That failure stops the controlling effect;
-call the returned cleanup and recreate the region before retrying.
+If a branch throws during a later flip, structural reconciliation stops and the
+region must be disposed and recreated. See
+[Region render failures](/docs/dom#region-render-failures) for the shared
+`when()` / `each()` failure rule.
 
 ## Render a keyed list with `each()`
 
@@ -393,9 +456,11 @@ if (list) {
       (todo) => todo.id, // key
       (todo) => {
         const li = document.createElement("li"); // row node returned to each()
-        text(li, todo.label); // rendered once per key
+        const label = document.createElement("span");
+        text(label, () => todo().label); // live same-key item
+        li.append(label);
         on(li.appendChild(removeButton()), "click", () =>
-          setTodos((items) => items.filter((item) => item.id !== todo.id)),
+          setTodos((items) => items.filter((item) => item.id !== todo().id)),
         );
         return li;
       },
@@ -408,12 +473,144 @@ function addTodo(label) {
 }
 ```
 
-Because rows are keyed, render runs once per `id`. To update a row's contents,
-drive them with signals the render closes over rather than relying on re-render.
-Reordering the array moves the existing DOM nodes instead of rebuilding them.
+Because rows are keyed, render runs once per `id`. Its item and index arguments
+are accessors: a fresh object with the same key updates `todo()`, and reordering
+updates the index accessor while moving existing DOM instead of rebuilding it.
 
 Use `options.before` on either operator to insert the region before an existing
 child of the parent instead of appending it.
+
+## Build Nested DOM And Keep References
+
+Client-owned DOM needs two things at once: the structure, and a handle on every
+node you are going to bind. A three-line factory in your own project keeps both
+readable. `Object.assign` writes IDL properties, so `type`, `textContent`,
+`className`, `value`, and the reflected ARIA properties all work.
+
+```js
+function h(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+```
+
+Declare the leaves, compose the tree, then bind - each step stays at one indent
+level.
+
+```js
+import { signal } from "domjuggler/core";
+import { classList, on, text } from "domjuggler/dom";
+
+function createTodoRow(todo, onRemove) {
+  const [done, setDone] = signal(false);
+
+  const checkbox = h("input", { type: "checkbox" });
+  const label = h("span");
+  const remove = h("button", {
+    type: "button",
+    ariaLabel: "Remove",
+    textContent: "×",
+  });
+
+  const field = h("label", null, checkbox, label);
+  const row = h("li", null, field, remove);
+
+  text(label, () => todo().label);
+  classList(row, () => ({ done: done() }));
+  on(checkbox, "change", () => setDone(checkbox.checked));
+  on(remove, "click", () => onRemove(todo().id));
+
+  return row;
+}
+```
+
+Return `row` from an `each()` render callback, append it inside `mount()`, or
+use it anywhere a `Node` is accepted.
+
+Two caveats. `Object.assign` sets properties, not attributes: reflected
+properties like `ariaLabel` cover most cases, but use `setAttribute` for
+anything non-reflected and `node.dataset` for `data-*`. And elements built in
+JavaScript carry no whitespace between them, so space inline children with CSS
+(`display: flex; gap: 0.5ch`) instead of inserting `" "` text nodes.
+
+This helper stays in your project. domjuggler ships no element builder on
+purpose: `when()` and `each()` accept any `Node`, `DocumentFragment`, or array
+of nodes, so your own factory, a third-party builder, or a cloned `<template>`
+(the next recipe) all compose the same way.
+
+## Clone A `<template>` For Keyed Rows
+
+When a row carries more markup than a factory call reads well for, keep the
+markup in HTML and clone it per row. The structure stays in the document,
+JavaScript only binds, and nothing passes through an HTML string - so the page
+still runs under a strict CSP.
+
+```html
+<ul data-todos></ul>
+
+<template data-todo-row>
+  <li>
+    <span data-label></span>
+    <button type="button" aria-label="Remove">×</button>
+  </li>
+</template>
+```
+
+Mark the hooks with `data-*` attributes rather than `id`s: the template is
+cloned once per row, and duplicated `id`s would collide.
+
+```js verify
+import { signal } from "domjuggler/core";
+import { classList, each, on, text } from "domjuggler/dom";
+
+const list = document.querySelector("[data-todos]"); // the <ul> you pass in
+const template = document.querySelector("[data-todo-row]");
+const [todos, setTodos] = signal([{ id: 1, label: "First" }]);
+
+if (list && template instanceof HTMLTemplateElement) {
+  // The master copy every row clones from - never mutate it, only clone it.
+  const rowTemplate = template.content;
+
+  each(
+    list,
+    todos,
+    (todo) => todo.id, // key
+    (todo, index) => {
+      // Read every reference out of the clone *before* returning it: a
+      // fragment empties as soon as each() inserts it.
+      const clone = document.importNode(rowTemplate, true);
+      const row = clone.querySelector("li");
+      const label = clone.querySelector("[data-label]");
+      const remove = clone.querySelector("button");
+
+      if (!row || !label || !remove) {
+        return;
+      }
+
+      text(label, () => todo().label); // live item accessor
+      classList(row, () => ({ first: index() === 0 })); // live index accessor
+      on(remove, "click", () =>
+        setTodos((items) => items.filter((item) => item.id !== todo().id)),
+      );
+
+      return row;
+    },
+  );
+}
+```
+
+`document.importNode(content, true)` and `content.cloneNode(true)` do the same
+work here; `importNode` is the better default in TypeScript because it preserves
+the `DocumentFragment` type, while `cloneNode` widens to `Node` and loses
+`querySelector`.
+
+Returning the row element is the common case. Returning the whole clone works
+too: `when()` and `each()` capture a fragment's children up front and track
+those, so a template with several top-level nodes stays a single keyed row. The
+one place a fragment is rejected is as a region's *parent* - see
+[Region parents](/docs/api#region-parents) - because inserting it would move the
+anchors out and leave the region pointing at an empty container.
 
 ## Cancellable Async Work
 
@@ -429,7 +626,7 @@ request exists, and every continuation guards against stale results.
 </section>
 ```
 
-```js
+```js verify
 import { onCleanup, signal } from "domjuggler/core";
 import { enhance, on, text } from "domjuggler/dom";
 
@@ -463,6 +660,14 @@ if (section) {
 
       try {
         const response = await fetch("/api/profile", { signal: abortSignal });
+
+        // fetch() only rejects on network failure, so an HTTP error still
+        // arrives here as a resolved response - usually with a JSON error
+        // body that would parse cleanly and read as success.
+        if (!response.ok) {
+          throw new Error(`Request failed with ${response.status}`);
+        }
+
         const data = await response.json();
 
         // Stale-result guard: if a newer click or scope disposal aborted
@@ -486,7 +691,7 @@ if (section) {
 }
 ```
 
-Three parts make it safe:
+Four parts make it safe:
 
 - **`AbortController` ownership** - the controller lives in the synchronous
   setup closure, so the scope can reach and abort it at disposal time.
@@ -494,6 +699,9 @@ Three parts make it safe:
   cleanup registered after an `await` would be silently dropped.
 - **Stale-result guards** - every continuation checks `aborted` before
   writing, and expected `AbortError` rejections are swallowed.
+- **An explicit `response.ok` check** - `fetch()` rejects only on network
+  failure, so without it a 500 carrying a JSON error body parses as a
+  successful payload and renders as missing data rather than an error.
 
 The same shape scales to route views - see the
 [hybrid-navigation example](https://github.com/domjuggler/domjuggler/blob/main/examples/hybrid-navigation/README.md) - and to

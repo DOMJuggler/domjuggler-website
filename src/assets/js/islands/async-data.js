@@ -7,8 +7,8 @@
 import { enhance, signal, effect, text, on, onCleanup } from "domjuggler";
 
 const FACTS = [
-  "domjuggler enhances HTML instead of replacing it.",
-  "Signals are pull-based - readers subscribe on access.",
+  "enhance() keeps existing HTML in place.",
+  "Signal reads track dependencies; writes notify their subscribers.",
   "each() keeps a row's DOM across reorders via its key.",
 ];
 

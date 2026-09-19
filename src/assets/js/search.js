@@ -4,7 +4,7 @@
 
 import { signal } from "domjuggler";
 
-const SECTION_ORDER = ["Getting started", "Concepts", "Guides", "Reference", "Internals"];
+const SECTION_ORDER = ["Getting started", "Concepts", "Guides", "Reference"];
 
 const [ready, setReady] = signal(false);
 let indexPromise = null;

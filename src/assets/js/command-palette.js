@@ -67,11 +67,11 @@ export function initPalette() {
   });
 
   // Rows - keyed by fileName (the unique Lunr ref).
-  each(resultsEl, results, (r) => r.id, (r) => {
+  each(resultsEl, results, (r) => r.id, (r, _index, id) => {
     const a = document.createElement("a");
     a.className = "palette__item";
-    a.id = optId(r.id);
-    a.href = urlFor(r.id);
+    a.id = optId(id);
+    a.href = urlFor(id);
     a.setAttribute("role", "option");
 
     const icon = document.createElement("span");
@@ -82,10 +82,10 @@ export function initPalette() {
     textWrap.className = "palette__item__text";
     const title = document.createElement("span");
     title.className = "palette__item__title";
-    title.textContent = r.title;
+    text(title, () => r().title);
     const sub = document.createElement("span");
     sub.className = "palette__item__excerpt";
-    sub.textContent = r.section ? `${r.section} · ${r.excerpt}` : r.excerpt;
+    text(sub, () => r().section ? `${r().section} · ${r().excerpt}` : r().excerpt);
     textWrap.append(title, sub);
 
     const enter = document.createElement("span");
@@ -96,14 +96,14 @@ export function initPalette() {
 
     // Highlight by comparing activeId to THIS row's key (not the render index).
     effect(() => {
-      const isActive = activeId() === r.id;
+      const isActive = activeId() === id;
       a.classList.toggle("is-active", isActive);
       a.setAttribute("aria-selected", isActive ? "true" : "false");
     });
 
     // Pointer selection - only honour real movement, not scroll-induced enters.
     const hover = () => {
-      if (pointerMoved()) setActiveId(r.id);
+      if (pointerMoved()) setActiveId(id);
     };
     on(a, "mousemove", hover);
     on(a, "mouseenter", hover);

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Core reactivity"
-publicationDate: "2026-07-30"
+publicationDate: "2026-09-19"
 tags:
   - Concepts
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
@@ -16,7 +16,7 @@ nextTitle: "DOM guide"
 The `core` entry point is DOM-agnostic. It provides the reactive graph and
 cleanup ownership model used by the DOM and islands layers.
 
-```js
+```js verify
 import {
   batch,
   effect,
@@ -52,6 +52,30 @@ const [handler, setHandler] = signal(() => "first");
 setHandler(() => () => "next");
 ```
 
+### Objects and arrays need a new reference
+
+`Object.is` compares references, not contents. Mutating an object or array in
+place leaves the reference identical, so nothing downstream is notified - and
+setting that same value back changes nothing either. Store a replacement:
+
+```js verify
+import { signal } from "domjuggler/core";
+
+const [items, setItems] = signal(["a"]);
+
+items().push("b"); // mutation: no notification
+setItems(items()); // same reference: still no notification
+
+setItems((current) => [...current, "b"]); // replacement: notifies
+```
+
+The same applies one level down: to change a field on an object inside a list,
+replace that object as well (`current.map((row) => (row.id === id ? { ...row,
+done: true } : row))`), or `each()` will see an unchanged row. This is the usual
+immutable-update style, and it is why array methods that return a new array
+(`map`, `filter`, `concat`, `toSorted`) fit signals while `push`, `splice`, and
+`sort` do not.
+
 ## `memo(fn)`
 
 Creates a lazy cached computation.
@@ -72,8 +96,9 @@ Behavior:
 - tracks upstream signals and memos
 - avoids waking downstream subscribers when recomputed output is equal by
   `Object.is`
-- reading after its owner is disposed returns the last cached value; it throws
-  only if the memo was disposed before it ever computed
+- after its owner is disposed, answers from its cache so cleanups can still read
+  derived values during teardown; if it never computed, it has no cached value
+  to return and reading it throws
 - dependency collection is synchronous; an async memo only tracks reads before
   its first `await`, so use an explicit async/resource layer instead
 - there is no standalone disposer: a memo created outside any owner stays
@@ -123,6 +148,13 @@ down: its scope is disposed and it does **not** run again. The error still
 propagates to whoever triggered the run (the initial `effect()` call, or the
 `signal` write that scheduled it). A throwing memo remains directly retryable;
 the failed dependent effect does not recover with it.
+
+A signal write commits before dependent effects flush. If an effect throws,
+the setter propagates that error but the new value remains committed.
+
+The runaway-update depth guard follows the same terminal rule: the effect that
+exceeds the per-flush limit is disposed before the unread queue tail is cleared
+and the error is thrown. Other effects remain live for later writes.
 
 Every reactive DOM binding (`text`, `attr`, `prop`, `classList`, `style`) runs
 inside an effect, so a binding whose accessor throws stops updating permanently -
@@ -208,6 +240,12 @@ rejected because owner context cannot cross an `await`. Calling `dispose` closes
 the owner immediately; creating a nested root, effect, memo, or cleanup afterward
 throws rather than leaving detached work behind.
 
+The one exception is a teardown returned by an effect run already in progress.
+If an effect returns a cleanup but its owner closes before that cleanup can be
+registered, it runs immediately - there is no live scope to attach it to, and
+dropping it would leak whatever the body set up. Registering work explicitly
+after disposal still throws.
+
 ## `onCleanup(cleanup)`
 
 Registers cleanup with the current owner.
@@ -223,6 +261,11 @@ root((dispose) => {
 
 If there is no current owner, `onCleanup()` does nothing. For standalone code,
 keep and call the cleanup yourself.
+
+Cleanup callbacks run without dependency tracking and without a current owner.
+A signal read during teardown therefore cannot subscribe the effect or memo
+that happened to trigger it, and an `onCleanup()` call made from inside another
+cleanup follows the ownerless rule above and does nothing.
 
 ## Guarantees
 

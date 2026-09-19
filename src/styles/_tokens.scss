@@ -11,7 +11,7 @@
   --color-text: #171717;
   --color-text-strong: #000000;
   --color-text-muted: #5f5f5f; // secondary text, nav labels (>= 4.5:1 on bg)
-  --color-text-faint: #8a8a8a; // captions, kbd hints (large/UI only)
+  --color-text-faint: #737373; // captions, kbd hints (>= 4.5:1 on bg + surface)
   --color-border: #ebebeb; // hairline dividers
   --color-border-strong: #d4d4d4;
   --color-hover: rgba(0, 0, 0, 0.045); // hover surfaces
@@ -82,7 +82,7 @@
   --color-text: #ededed;
   --color-text-strong: #ffffff;
   --color-text-muted: #9a9a9a; // >= 4.5:1 on #000
-  --color-text-faint: #707070;
+  --color-text-faint: #797979;
   --color-border: #1f1f1f;
   --color-border-strong: #2e2e2e;
   --color-hover: rgba(255, 255, 255, 0.06);

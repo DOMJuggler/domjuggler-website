@@ -101,13 +101,13 @@ pre.hljs-pre {
 :root {
   --hl-emph: var(--color-text-strong); // keywords, types, tags, titles
   --hl-mute: #6b6b6b; // strings, attrs, numbers
-  --hl-faint: #9a9a9a; // comments, meta
+  --hl-faint: #737373; // comments, meta (>= 4.5:1 on surface - they teach)
 }
 
 [data-theme="dark"] {
   --hl-emph: var(--color-text-strong);
   --hl-mute: #a7a7a7;
-  --hl-faint: #6a6a6a;
+  --hl-faint: #797979;
 }
 
 .hljs {

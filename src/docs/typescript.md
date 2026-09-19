@@ -4,9 +4,9 @@ title: "TypeScript"
 publicationDate: "2026-09-19"
 tags:
   - Guides
-excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, why on() hands you a base Event, and how to type island props safely."
+excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, how on() infers native event types, and how to type island props safely."
 ogTitle: "domjuggler - TypeScript"
-ogDescription: "domjuggler ships its own types. How signals infer, where prop() is type-safe, why on() hands you a base Event, and how to type island props safely."
+ogDescription: "domjuggler ships its own types. How signals infer, where prop() is type-safe, how on() infers native event types, and how to type island props safely."
 ogUrl: "https://domjuggler.com/docs/typescript"
 prev: "/docs/recipes"
 prevTitle: "Recipes"

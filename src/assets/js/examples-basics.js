@@ -1,6 +1,6 @@
 // Live examples used on /examples, before the island demos. Each function wires
 // one small widget the same way you would from your own page module.
-import { enhance, mount, root, signal, text, on, onCleanup } from "domjuggler";
+import { enhance, mount, signal, text, on } from "domjuggler";
 
 // 1) enhance(): bind behaviour to HTML that already exists.
 function initEnhanceCounter() {
@@ -60,30 +60,11 @@ function initMountCounter() {
   });
 }
 
-// 3) root(): a lifecycle boundary for reactive work that ISN'T inside
-//    enhance()/mount() - here a ticking signal, a binding, and a timer.
-function initClock() {
-  const output = document.querySelector("[data-example-time]");
-  if (!output) return;
-
-  // This root() is intentionally page-lived: nothing disposes it, so the clock
-  // ticks until the page unloads (not a leak - it is the whole demo). onCleanup()
-  // is wired anyway to show the pattern; it would clear the timer if a parent
-  // ever disposed this root.
-  root(() => {
-    const [now, setNow] = signal(new Date());
-    text(output, () => now().toLocaleTimeString()); // owned by root()
-
-    const id = setInterval(() => setNow(new Date()), 1000);
-    onCleanup(() => clearInterval(id)); // runs if this root() is ever disposed
-  });
-}
-
 export function initBasicExamples() {
   // A widget that fails to start is reported and skipped. Letting its error
   // escape would make the page root() in main.js dispose everything it set up -
   // theme toggle, sidebar, search - and skip the island scan.
-  for (const init of [initEnhanceCounter, initMountCounter, initClock]) {
+  for (const init of [initEnhanceCounter, initMountCounter]) {
     try {
       init();
     } catch (error) {

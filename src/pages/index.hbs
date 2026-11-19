@@ -102,16 +102,27 @@
           <p class="code-pair__label">JS - domjuggler binds and returns cleanup</p>
           <pre><code class="language-js">import { enhance, signal, text, on } from "domjuggler";
 
-const cleanup = enhance(document.querySelector("[data-counter]"), (scope) =&gt; {
-  const [count, setCount] = signal(0);
+const counter = document.querySelector("[data-counter]");
 
-  text(scope.querySelector("[data-count]"), () =&gt; count());
-  on(scope.querySelector("[data-inc]"), "click",
-    () =&gt; setCount((n) =&gt; n + 1));
-});
+if (counter) {
+  const cleanup = enhance(counter, (scope) =&gt; {
+    const output = scope.querySelector("[data-count]");
+    const button = scope.querySelector("[data-inc]");
 
-// Before removing or replacing the counter:
-// cleanup();</code></pre>
+    if (!output || !button) {
+      throw new Error("[data-counter] needs [data-count] and [data-inc].");
+    }
+
+    // Start from the count the server rendered.
+    const [count, setCount] = signal(Number(output.textContent));
+
+    text(output, () =&gt; count());
+    on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
+  });
+
+  // Before removing or replacing the counter:
+  // cleanup();
+}</code></pre>
         </div>
 
         <div class="tabs__panel" role="tabpanel" id="panel-mount" aria-labelledby="tab-mount" hidden>
@@ -120,21 +131,25 @@ const cleanup = enhance(document.querySelector("[data-counter]"), (scope) =&gt; 
           <p class="code-pair__label">JS - domjuggler renders and returns cleanup</p>
           <pre><code class="language-js">import { mount, signal, text, on } from "domjuggler";
 
-const cleanup = mount(document.querySelector("[data-counter]"), (scope) =&gt; {
-  const [count, setCount] = signal(0);
+const counter = document.querySelector("[data-counter]");
 
-  const output = document.createElement("output");
-  text(output, () =&gt; count());
+if (counter) {
+  const cleanup = mount(counter, (scope) =&gt; {
+    const [count, setCount] = signal(0);
 
-  const button = document.createElement("button");
-  button.textContent = "+1";
-  on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
+    const output = document.createElement("output");
+    text(output, () =&gt; count());
 
-  scope.append(output, button);
-});
+    const button = document.createElement("button");
+    button.textContent = "+1";
+    on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
 
-// Before removing or replacing the mounted region:
-// cleanup();</code></pre>
+    scope.append(output, button);
+  });
+
+  // Before removing or replacing the mounted region:
+  // cleanup();
+}</code></pre>
         </div>
       </div>
     </div>

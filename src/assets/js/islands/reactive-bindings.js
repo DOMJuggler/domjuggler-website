@@ -11,11 +11,18 @@ export function init(el) {
     const greeting = scope.querySelector("[data-js-greeting]");
     const len = scope.querySelector("[data-js-len]");
 
-    const [name, setName] = signal(input?.value ?? "");
+    if (!input || !greeting || !len) {
+      throw new Error(
+        "The reactive-bindings island needs its input, greeting, and length.",
+      );
+    }
 
-    if (input) on(input, "input", (e) => setName(e.target.value));
-    if (greeting) text(greeting, () => name().trim() || "stranger");
-    if (len) text(len, () => String(name().length));
+    // The live value, not the attribute: the browser may have restored text.
+    const [name, setName] = signal(input.value);
+
+    on(input, "input", (e) => setName(e.target.value));
+    text(greeting, () => name().trim() || "stranger");
+    text(len, () => String(name().length));
 
     el.setAttribute("data-hydrated", "");
   });

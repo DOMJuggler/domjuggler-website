@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "API reference"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-19"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -55,7 +55,11 @@ const [count, setCount] = signal(0);
 Behavior:
 
 - getter reads current value
-- setter accepts a value or updater function
+- setter accepts a value or updater function. A directly passed function is
+  always called as the updater; to store a function value, return it from one,
+  `setHandler(() => handler)`. The types reject a bare function that cannot
+  also be an updater, as they do for `prop()`; non-function members such as
+  `null` stay direct
 - reads inside `memo()` or `effect()` track dependencies
 - writes compare with `Object.is`
 - same-value writes do not notify subscribers
@@ -103,12 +107,26 @@ Behavior:
 
 - returns cleanup
 - reruns are queued and deduplicated
+- pending effects run in creation order, so an effect runs before any effect
+  its own runs created - which is how a region's controlling effect gets to
+  dispose a branch before that branch's bindings run (see
+  [Effect order](/docs/core#effect-order))
+- an effect queued again during a flush runs ahead of the younger effects still
+  pending, so many effects writing a signal that an older effect reads rerun it
+  once per write
 - cleanups run before rerun and on disposal
 - returned cleanup functions and `onCleanup()` registrations are both owned
 - the callback must be synchronous; Promise-returning callbacks are rejected
 - an error from the body or an upstream memo disposes the effect and its cleanup
-- exceeding the runaway-update depth limit disposes the offending effect;
-  unrelated effects stay live for later writes
+- runaway updates are stopped by a work budget, not by detecting cycles: past
+  1,000 runs in one flush, an effect runs again only while its run count times
+  its depth - the length of the chain of effect runs that queued it - stays
+  within 1,000,000. Otherwise it is disposed and the update throws
+  `Reactive update depth exceeded.` A cycle that reruns the effect once per lap
+  is stopped after 1,000 runs; a wide, shallow update passes; an update that is
+  both deep and wide can be rejected although it would settle. Unrelated
+  effects stay live for later writes (see
+  [Effects that throw are disposed](/docs/core#effects-that-throw-are-disposed))
 - a rerun is abandoned rather than run again if the previous run's cleanup
   closed the effect's owner
 
@@ -190,8 +208,9 @@ ambient computations and nested `onCleanup()` calls are dropped.
 
 - `Cleanup = () => void`
 - `Accessor<T> = () => T`
-- `Setter<T>`
-- `MaybeAccessor<T> = T | Accessor<T>`
+- `Setter<T>` - a value or an updater; a function value is passed wrapped
+- `MaybeAccessor<T> = T | Accessor<T>` - a function is always the accessor, so
+  a function-valued `T` is passed as `() => fn`
 
 ## DOM
 
@@ -329,9 +348,9 @@ Use for live DOM state such as form control values and booleans.
 
 A directly passed function is treated as a reactive accessor and invoked; to
 assign a function value, use the accessor form `prop(node, "onSelect", () =>
-handler)`. Function-typed properties require that form at the type level for
-their callable members; non-function members such as `null` remain directly
-assignable.
+handler)`. For function-typed properties the types reject a bare function that
+cannot also be an accessor, as they do for signal setters; non-function members
+such as `null` remain directly assignable.
 
 ### `classList(node, value)`
 
@@ -383,6 +402,9 @@ Accepted values:
 
 Behavior:
 
+- `node` is any element with inline styles: HTML, SVG, or MathML. A bare
+  `Element`, as `querySelector()` returns, has no `style` and needs narrowing
+  first
 - unrelated inline styles are preserved
 - missing controlled properties are cleared on later updates
 - custom properties and kebab-case names use `setProperty`
@@ -409,6 +431,13 @@ Behavior:
 
 - returns listener cleanup
 - registers cleanup with current owner when one exists
+- every call registers its own listener, so a handler shared by several calls
+  runs once per call and disposing one scope never removes another scope's
+  listener; `removeEventListener()` with the original handler does not match
+  it, so remove it through its cleanup
+- a function handler is called with the current target as `this`, and an
+  object's `handleEvent` is looked up when the event fires, as with
+  `addEventListener()`
 - native event names infer their DOM event type and listener `this` target in
   TypeScript; custom names fall back to `Event`
 - cleanup is safe to call more than once
@@ -445,6 +474,9 @@ Behavior:
   explicit `effect()`
 - re-renders only when the boolean flips; the active branch runs in its own
   owner scope and is disposed on swap
+- the controlling effect runs before the effects inside the branch, so a swap
+  disposes the outgoing branch before its bindings can react to the state that
+  removed it
 - `options.before` inserts the region before an existing child of `parent`
 - an initial render failure disposes its branch scope and removes both anchors
   before rethrowing
@@ -452,6 +484,11 @@ Behavior:
   failed scope is disposed and the controlling effect stops. Because the
   outgoing branch was already disposed, the region remains empty; dispose and
   recreate it before retrying
+- any other error that escapes a later update is terminal in the same way. A
+  throwing `condition` leaves the current branch in place; an outgoing branch
+  cleanup that throws surfaces after the swap has completed. Either way the
+  error propagates once and later writes are ignored without another error
+  (see [Region failures](/docs/dom#region-failures))
 - calling the returned cleanup from a later condition, render, fallback, or
   outgoing branch cleanup stops the swap without a structural DOM error; the
   incoming scope is rolled back, the region stays disposed, and user cleanup
@@ -498,17 +535,32 @@ Behavior:
   is not tracked - connect it through `text()`, another binding, or an explicit
   `effect()`
 - `key` must be unique within the list; a duplicate key throws before
-  reconciliation changes the committed rows
-- reconciles by `key`: persistent keys keep their DOM (moved as needed), new
-  keys mount in list order, removed keys dispose their owner scope; same-key
-  replacements update `item()` and reorders update `index()` without re-running
-  render
+  reconciliation changes the committed rows, and on a later update it is
+  terminal like a row-render failure
+- reconciles by `key`: persistent keys keep their DOM, new keys mount in list
+  order, removed keys dispose their owner scope; same-key replacements update
+  `item()` and reorders update `index()` without re-running render
+- rows that keep their relative order are never moved; a reorder keeps the
+  largest set of rows still in relative order in place and moves only the
+  rest, and new rows are inserted straight into place
+- the controlling effect runs before the rows' bindings: a removed row is
+  disposed before its bindings can react to the change that removed it, and
+  retained rows' bindings see the updated `item()` and `index()`
+- markup already in `parent` is not discovered or hydrated; nodes returned by
+  `render` become region-owned and are removed when their row is disposed (see
+  [Server-rendered lists](/docs/dom#server-rendered-lists))
 - `options.before` inserts the list before an existing child of `parent`
 - an initial row-render failure rolls back every row and removes the anchors
 - a later row-render failure is terminal for structural reconciliation: new
   rows are rolled back and the controlling effect stops, while the previously
   committed rows remain and their own bindings keep updating until disposal;
   dispose and recreate the region before retrying
+- any other error that escapes a later update is terminal in the same way. A
+  duplicate key or a throwing `list` or `key` callback leaves the committed
+  rows as they were; an outgoing row cleanup that throws surfaces after the
+  update has been applied. Either way the error propagates once, later writes
+  are ignored without another error, and `item()` and `index()` stop updating
+  (see [Region failures](/docs/dom#region-failures))
 - calling the returned cleanup from a later list, key, render, or outgoing row
   cleanup stops reconciliation without a structural DOM error; new rows are
   rolled back, the region stays disposed, and rollback cleanup errors still
@@ -641,6 +693,10 @@ Behavior:
 - supported strategies are `load`, `idle`, `visible`, and `media`
 - `scan()` returns idempotent cleanup for the generations discovered by that
   call
+- neither a `scan()` cleanup nor a `hydrate()` generation is registered with an
+  enclosing owner scope; inside `enhance()`, `mount()`, or `root()`, register
+  the release with `onCleanup()` (see
+  [Who Owns Cleanup?](/docs/lifecycle-and-cleanup#who-owns-cleanup))
 - `destroy()` invalidates every generation that runtime tracks: schedules are
   cancelled and active islands torn down, while an in-flight request is
   invalidated rather than aborted
@@ -664,7 +720,8 @@ Behavior:
 - `init()` must return a cleanup function, `null`, or `undefined`; nullish
   values mean no cleanup, while Promises and other values fail hydration
 - returned `init()` cleanup runs without dependency tracking or an active owner,
-  including when a scan handle or `destroy()` is called from reactive code
+  including when a scan handle, `dispose(element)`, or `destroy()` is called
+  from reactive code
 - scan cleanup handles cannot dispose a newer island generation
 - stale async module resolutions cannot initialize a disposed generation and
   do not block a replacement resolution
@@ -717,7 +774,8 @@ Behavior:
 - `getStrategy(element)`
 - `getMediaQuery(element)`
 - `idleTimeout` - maximum wait passed to `requestIdleCallback` for `idle`
-  islands
+  islands; it does not apply to the timer used where that API is missing (see
+  [Exact fallback semantics](/docs/islands#exact-fallback-semantics))
 - `visibleRootMargin` - `IntersectionObserver` root margin for `visible`
   islands, useful for starting shortly before they enter the viewport
 - `onError(error, element, name)` - reports scheduled background hydration

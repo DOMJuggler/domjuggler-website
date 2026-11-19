@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "TypeScript"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-19"
 tags:
   - Guides
 excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, how on() infers native event types, and how to type island props safely."
@@ -86,6 +86,26 @@ setUser({ id: 1, name: "Ada" }); // ok
 // setCount("2");                // ✗ string is not number
 ```
 
+A function handed to the setter is always called as the updater, so a signal
+that holds a function takes a new one wrapped in an updater. As with
+[`prop()`](#dom-bindings), the types reject a bare function that cannot also be
+an updater. One that fits the updater signature - `() => undefined` for an
+optional handler - still compiles and runs at once, so always wrap:
+
+```ts verify
+import { signal } from "domjuggler/core";
+
+const deleteItem = (): void => {};
+const [onConfirm, setOnConfirm] = signal<(() => void) | null>(null);
+
+setOnConfirm(() => deleteItem); // stores deleteItem
+
+// @ts-expect-error deleteItem would run now, as the updater, not be stored.
+setOnConfirm(deleteItem);
+
+onConfirm()?.();
+```
+
 ### Passing A Signal Around
 
 domjuggler intentionally exports no `Signal<T>` tuple type - a signal is just
@@ -105,7 +125,7 @@ function wireToggle([open, setOpen]: Signal<boolean>, button: HTMLElement) {
 
 More often you only need to pass the reader, which is exactly `Accessor<T>`, or
 accept "a value or a reactive value", which is `MaybeAccessor<T>` - the same type
-the DOM bindings take.
+the DOM bindings take, which always treat a function as the accessor.
 
 ## Memos And Effects
 
@@ -146,6 +166,61 @@ TypeScript intentionally allows an async function to be assigned to a
 checking, so the runtime also rejects PromiseLike results and disposes work
 created synchronously before the callback returned.
 
+### Generic Wrappers
+
+A helper that forwards its callback to one of these four calls meets the same
+check from the other side. While the callback's return type is still a type
+parameter, TypeScript cannot resolve the check, so a wrapper typed with a plain
+generic callback is rejected even if every caller is synchronous, and even with
+a bound such as `T extends string`:
+
+```text
+error TS2345: Argument of type '(dispose: Cleanup) => T' is not assignable to
+parameter of type 'SynchronousRoot<T>'.
+```
+
+Type the wrapper's parameter with the call's own parameter type instead. The
+check then travels into the wrapper, so its callers keep both inference and the
+async rejection:
+
+```ts verify
+import { root } from "domjuggler/core";
+
+function withRoot<T>(fn: Parameters<typeof root<T>>[0]): T {
+  return root<T>(fn);
+}
+
+const answer: number = withRoot(() => 42);
+
+// @ts-expect-error async callbacks are still rejected.
+withRoot(async () => 42);
+```
+
+The same shape covers the others: `Parameters<typeof effect<R>>[0]` for
+`effect()`, and `Parameters<typeof enhance<E, R>>[1]` or
+`Parameters<typeof mount<E, R>>[1]` for a setup callback. Casting the callback
+instead (`fn as …`) also compiles, but it switches the async check off for every
+caller of the wrapper.
+
+Setters meet the same deferred check. In generic code, `set(value)` with
+`value: T` is rejected even under a bound such as `T extends number`, because
+the check against function values cannot be resolved while `T` is a type
+parameter. Return the value from an updater instead, which stores it whatever
+`T` turns out to be:
+
+```ts verify
+import { signal } from "domjuggler/core";
+
+function resettable<T>(initial: T) {
+  const [value, setValue] = signal(initial);
+  return [value, () => setValue(() => initial)] as const;
+}
+
+const [count, reset] = resettable(0);
+reset();
+console.log(count());
+```
+
 ## DOM Bindings
 
 The bindings split into two groups by how strict their value type is.
@@ -178,18 +253,24 @@ prop(input, "value", () => email());  // value must resolve to a string
 ```
 
 `classList()` takes a `ClassListValue` (a class string, a `readonly string[]`,
-or a `Record<string, boolean>` map) and `style()` takes a `StyleValue`
-(`Record<string, string | number | null | undefined>`):
+or a `Record<string, boolean | null | undefined>` map) and `style()` takes a
+`StyleValue` (`Record<string, string | number | null | undefined>`):
 
 ```ts
 classList(panel, () => ({ "is-open": open(), "is-busy": saving() }));
 style(panel, () => ({ opacity: open() ? 1 : 0, "--gap": "8px" }));
 ```
 
+`style()` accepts any element with inline styles - an `HTMLElement`, an
+`SVGElement`, a `MathMLElement` - but not a bare `Element`, which is what
+`querySelector()` returns without a type argument. Narrow it first, with
+`instanceof` or `querySelector<SVGRectElement>(…)`.
+
 ## Events Infer Native Event Types
 
 `on(target, type, handler)` maps native event names through the target's DOM
-event map. A button `click` receives `MouseEvent`, an input `keydown`
+event map. A button `click` receives `MouseEvent` (recent TypeScript DOM libs
+type it as `PointerEvent`, a subtype of `MouseEvent`), an input `keydown`
 receives `KeyboardEvent`, and `window` / `document` use their own maps.
 Function listeners also infer `this` as the target:
 
@@ -320,8 +401,12 @@ export const init: IslandInit = (element, props) => {
     const output = scope.querySelector("[data-count]");
     const inc = scope.querySelector("[data-inc]");
 
-    if (output) text(output, () => String(count()));
-    if (inc) on(inc, "click", () => setCount((n) => n + 1));
+    if (!output || !inc) {
+      throw new Error("The counter island needs [data-count] and [data-inc].");
+    }
+
+    text(output, () => String(count()));
+    on(inc, "click", () => setCount((n) => n + 1));
   });
 };
 ```

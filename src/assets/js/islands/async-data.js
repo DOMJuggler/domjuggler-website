@@ -38,6 +38,12 @@ export function init(el) {
     const statusEl = scope.querySelector("[data-js-status]");
     const output = scope.querySelector("[data-js-output]");
 
+    if (!button || !statusEl || !output) {
+      throw new Error(
+        "The async-data island needs its load button, status, and output.",
+      );
+    }
+
     const [state, setState] = signal("idle"); // idle | loading | done
     let pendingRequest = null;
 
@@ -46,34 +52,30 @@ export function init(el) {
       pendingRequest?.abort();
     });
 
-    if (statusEl) {
-      text(statusEl, () => state());
-      effect(() => statusEl.classList.toggle("is-loading", state() === "loading"));
-    }
+    text(statusEl, () => state());
+    effect(() => statusEl.classList.toggle("is-loading", state() === "loading"));
 
-    if (button) {
-      on(button, "click", async () => {
-        if (state() === "loading") return;
+    on(button, "click", async () => {
+      if (state() === "loading") return;
 
-        const controller = new AbortController();
-        pendingRequest = controller;
+      const controller = new AbortController();
+      pendingRequest = controller;
 
-        setState("loading");
-        if (output) output.textContent = "Loading…";
+      setState("loading");
+      output.textContent = "Loading…";
 
-        try {
-          await wait(600 + Math.random() * 600, controller.signal);
-          if (controller.signal.aborted) return;
+      try {
+        await wait(600 + Math.random() * 600, controller.signal);
+        if (controller.signal.aborted) return;
 
-          if (output) output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
-          setState("done");
-        } finally {
-          if (pendingRequest === controller) {
-            pendingRequest = null;
-          }
+        output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+        setState("done");
+      } finally {
+        if (pendingRequest === controller) {
+          pendingRequest = null;
         }
-      });
-    }
+      }
+    });
 
     el.setAttribute("data-hydrated", "");
   });

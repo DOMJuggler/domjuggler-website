@@ -13,11 +13,20 @@ function initEnhanceCounter() {
     const output = scope.querySelector("[data-example-count]");
     const increment = scope.querySelector("[data-example-inc]");
     const reset = scope.querySelector("[data-example-reset]");
-    const [count, setCount] = signal(0);
 
-    if (output) text(output, () => String(count()));
-    if (increment) on(increment, "click", () => setCount((n) => n + 1));
-    if (reset) on(reset, "click", () => setCount(0));
+    if (!output || !increment || !reset) {
+      throw new Error(
+        "[data-example-enhance-counter] needs its count and both buttons.",
+      );
+    }
+
+    // Start from the rendered count; read it before text() rewrites it.
+    const start = Number(output.textContent);
+    const [count, setCount] = signal(start);
+
+    text(output, () => String(count()));
+    on(increment, "click", () => setCount((n) => n + 1));
+    on(reset, "click", () => setCount(start));
   });
 }
 
@@ -71,7 +80,14 @@ function initClock() {
 }
 
 export function initBasicExamples() {
-  initEnhanceCounter();
-  initMountCounter();
-  initClock();
+  // A widget that fails to start is reported and skipped. Letting its error
+  // escape would make the page root() in main.js dispose everything it set up -
+  // theme toggle, sidebar, search - and skip the island scan.
+  for (const init of [initEnhanceCounter, initMountCounter, initClock]) {
+    try {
+      init();
+    } catch (error) {
+      console.error(`[example:${init.name}]`, error);
+    }
+  }
 }

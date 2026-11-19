@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-11-13"
+publicationDate: "2026-11-19"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -125,13 +125,15 @@ comes from*, and it has consequences beyond the decision rule.
   readers without JavaScript, and for avoiding layout shift
 - but it couples your setup to that markup's structure: if a template renames or
   restructures an element your setup queries, that drift surfaces only in your
-  own selector code. The bindings themselves take a real node - `text()`,
-  `attr()`, and the rest throw if you hand them `null` - so an unguarded
-  `scope.querySelector(...)` that no longer matches throws, while a guarded
-  selector (`const el = scope.querySelector(...); if (!el) return;`) silently
-  skips its binding. domjuggler ships no dev-only warning for a missing target
-  (a deliberate choice - no zero-cost mechanism reaches the no-bundler
-  audience), so the markup contract is yours to keep
+  own selector code. The bindings themselves take a real node, so an unchecked
+  `scope.querySelector(...)` that no longer matches fails with an opaque
+  `TypeError` from inside the binding, and a check that quietly returns leaves
+  a dead widget with no error at all. Check the parts a widget requires and
+  throw an error that names them, as the
+  [Getting started](/docs/getting-started#enhance-existing-html) counter does.
+  domjuggler ships no dev-only warning for a missing target (a deliberate
+  choice - no zero-cost mechanism reaches the no-bundler audience), so the
+  markup contract is yours to keep, and that check is how you keep it
 
 `mount()` renders the region from the client:
 
@@ -245,9 +247,12 @@ prop(picker, "onSelect", () => handleSelect);
 ```
 
 For properties whose type can hold a function, the TypeScript signature
-requires this accessor form for the callable members, while the union's
+rejects a bare function that cannot also be an accessor, while the union's
 non-function members stay directly assignable - clearing a handler with
-`prop(picker, "onSelect", null)` still type-checks.
+`prop(picker, "onSelect", null)` still type-checks. A bare function that does
+fit, taking no arguments and returning something the property accepts, still
+compiles and runs as the accessor, so always wrap. Signal setters follow the
+same rule; see [`signal(initial)`](/docs/core#signalinitial).
 
 ## `classList(node, value)`
 
@@ -295,6 +300,7 @@ Supported values:
 
 Notes:
 
+- works on any element with inline styles: HTML, SVG, and MathML
 - custom properties and kebab-case names use `setProperty`
 - camelCase names are assigned directly
 - non-style CSSOM members such as `cssText` are ignored
@@ -317,6 +323,15 @@ on(form, "submit", handleSubmit, { capture: true });
 
 Inside `enhance()`, `mount()`, or `root()`, cleanup is automatic. Outside a
 scope, keep and call the returned cleanup.
+
+Each call registers a listener of its own, even when calls pass the same
+handler - two instances of one island module sharing a module-level handler,
+say. The browser would otherwise merge them into one listener, which the first
+scope to be disposed would remove for both. So a shared handler runs once per
+call, and `removeEventListener()` with the original handler does not match an
+`on()` listener: remove it through its cleanup or owner scope instead. The
+`once` option and an aborted `signal` still remove it, as with
+`addEventListener()`.
 
 For many buttons, prefer event delegation:
 
@@ -378,6 +393,12 @@ Behavior:
   explicit `effect()`
 - the active branch runs inside its own owner scope; swapping disposes the
   outgoing branch's effects, cleanups, and DOM before the next branch renders
+- the region's controlling effect runs before the effects inside its branches,
+  so a swap disposes the outgoing branch before any of its bindings can react to
+  the state that removed it: `text(p, () => user().name)` inside
+  `when(scope, () => user() !== null, …)` never runs against a `null` user. The
+  condition must be computed from signals and memos - see
+  [Effect order](/docs/core#effect-order)
 - it re-renders only when the boolean actually flips, so an upstream change that
   leaves the condition unchanged keeps the current branch and its state
 - only the region between the anchors is touched; surrounding markup is left
@@ -386,8 +407,9 @@ Behavior:
   outgoing branch-cleanup callback stops that swap without a structural DOM
   error; an in-progress incoming scope is rolled back, the region remains
   disposed, and user cleanup errors still surface
-- a render failure is terminal for the region - see
-  [Region render failures](#region-render-failures)
+- an error that escapes the region's controlling effect is terminal for the
+  region: a render failure, a throwing `condition`, or an outgoing branch
+  cleanup that throws - see [Region failures](#region-failures)
 - returns a cleanup that disposes the active branch and removes the anchors
 
 Use `options.before` to insert the region before an existing child of `parent`
@@ -421,7 +443,9 @@ Behavior:
   set to a *new* array to notify - see
   [Objects and arrays need a new reference](/docs/core#objects-and-arrays-need-a-new-reference)
 - `key(item, index)` gives each item a stable identity; keys must be unique
-  within the list, and a duplicate throws before reconciliation changes the DOM
+  within the list, and a duplicate throws before reconciliation changes the DOM.
+  On a later update that error also stops the list for good, so de-duplicate
+  before you set
 - `render(item, index, key)` receives live `Accessor<Item>` and
   `Accessor<number>` values plus the stable key; it returns a `Node`, a
   `DocumentFragment`, a readonly array of nodes, or nothing, and runs once per
@@ -432,20 +456,31 @@ Behavior:
 - identity comes from `key`, so a row survives reorders rather than being
   re-rendered; same-key replacements update `item()`, and reorders update
   `index()`
-- on browsers with `ParentNode.moveBefore()`, row moves preserve state such as
-  focus, animations, media playback, and iframe state; the WebKit fallback
-  preserves keyed DOM identity and order but cannot guarantee those stateful
-  moves until the native API is available
+- rows that keep their relative order are never moved, on any engine:
+  insertions and removals move no retained row, and a reorder keeps the largest
+  set of rows still in relative order where they are and moves the rest - the
+  fewest moves the new order allows. New rows are inserted once, straight into
+  place
+- on browsers with `ParentNode.moveBefore()`, the rows that do move keep state
+  such as focus, animations, media playback, and iframe state; the WebKit
+  fallback preserves keyed DOM identity and order but cannot guarantee those
+  stateful moves until the native API is available
 - each row runs inside its own owner scope; removing an item disposes that
   scope's effects, cleanups, and DOM
-- reconciliation uses start/end synchronisation plus a keyed map for the middle;
-  it favors correctness and linear common cases over minimal DOM moves
+- the list's controlling effect runs before the rows' own bindings: a removed
+  row is disposed before its bindings can react to the change that removed it,
+  and retained rows' bindings run after `item()` and `index()` are updated
+- markup already in `parent` is not discovered or hydrated; the nodes a row's
+  render returns become region-owned and are removed with that row - see
+  [Server-rendered lists](#server-rendered-lists)
 - calling the returned cleanup from a later `list`, `key`, `render`, or outgoing
   row-cleanup callback stops that reconciliation without a structural DOM error;
   any rows created by the interrupted attempt are rolled back, the region
   remains disposed, and user cleanup errors from that rollback still surface
-- a render failure is terminal for the region - see
-  [Region render failures](#region-render-failures)
+- an error that escapes the region's controlling effect is terminal for the
+  region: a render failure, a duplicate key, a throwing `list` or `key`
+  callback, or an outgoing row cleanup that throws - see
+  [Region failures](#region-failures)
 - returns a cleanup that disposes every row and removes the anchors
 
 Use `options.before` to insert the list before an existing child of `parent`.
@@ -479,19 +514,61 @@ and tracked individually, so building a row in a fragment and handing it to
 `each()` works as before. A `ShadowRoot` is also a valid parent, because it never
 empties.
 
-## Region render failures
+## Server-rendered lists
 
-A render failure is terminal for the region's structural reconciliation. On an
-initial render, the partially created scope and anchors are removed before the
-error is rethrown because no cleanup handle can be returned. During a reactive
-update, the failed incoming scope is disposed, the controlling effect stops,
-and the region must be disposed and recreated before retrying.
+`when()` and `each()` do not automatically discover or hydrate existing markup.
+Their anchors go after the parent's existing children (or before
+`options.before`), and they render only what their callbacks return. Nodes
+returned by a render callback become region-owned - moved between the anchors
+and removed when that branch or row is disposed - whether the callback built
+them or found them in the page. So `each()` over a `<ul>` that already holds
+server rows, with a render that builds new nodes, adds a second copy of every
+row after them.
 
-Already-committed content is not otherwise touched. `when()` disposes its
-outgoing branch before rendering the incoming branch, so nothing remains after
-a failed swap. `each()` defers row removal until every new row renders, so its
-previous rows remain and their own bindings keep updating until the region is
-disposed.
+Give each list one owner:
+
+- **The server owns the rows.** Keep them as plain HTML and `enhance()` them in
+  place: one delegated listener on the list (see
+  [`on()`](#ontarget-type-handler-options)) plus per-row bindings where a row
+  needs live state. Rows inserted later need the same enhancement.
+- **The client owns the rows.** Render the list with `each()`, and have the
+  server send it empty, or with placeholder content that `mount()` clears. Seed
+  the data from markup rendered for that purpose - a `data-*` attribute, or JSON
+  in a `<script type="application/json">` element - not by reading it back out
+  of rows you are about to replace.
+
+## Region failures
+
+A region stops for good when an error escapes its controlling effect. A render
+callback that throws is the obvious case, and it is not the only one: a
+duplicate `each()` key, a `condition`, `list`, or `key` callback that
+throws, and an outgoing branch or row cleanup that throws all end the region
+the same way.
+
+The error propagates once, from the write that triggered the update. After that
+the region no longer reacts: later writes are ignored **without another error**,
+and the rows of an `each()` stop receiving `item()` and `index()` updates.
+Dispose the region and create it again to recover. As with any binding, the
+cure is a callback that cannot throw, and for a list, keys de-duplicated before
+the write.
+
+What the failed update leaves in the DOM depends on where it failed:
+
+- while the region is being created, the partially created scope and the
+  anchors are removed before the error is rethrown, because no cleanup handle
+  can be returned
+- a `when()` branch that fails to render leaves the region empty: the outgoing
+  branch is disposed before the incoming one renders
+- an `each()` row that fails to render is rolled back along with the other rows
+  of that attempt, and the previously committed rows remain, because row
+  removal waits until every new row has rendered
+- a duplicate key, or a throwing `condition`, `list`, or `key` callback, fails
+  before anything changes, so the current branch or rows stay as they were
+- a throwing outgoing cleanup surfaces after the update has completed, so the
+  new branch or the updated rows are in place
+
+Whatever remains keeps its own bindings and is still owned by the region: its
+cleanup, or the enclosing scope, removes it.
 
 ## Static Values vs Accessors
 

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Recipes"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-19"
 tags:
   - Guides
 excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
@@ -32,16 +32,19 @@ import { enhance, on, text } from "domjuggler/dom";
 const root = document.querySelector("[data-counter]");
 
 if (root) {
-  const [count, setCount] = signal(0);
-
   enhance(root, (scope) => {
     const label = scope.querySelector("[data-count]");
     const dec = scope.querySelector("[data-dec]");
     const inc = scope.querySelector("[data-inc]");
 
     if (!label || !dec || !inc) {
-      return;
+      throw new Error(
+        "[data-counter] needs [data-count], [data-dec], and [data-inc] inside it.",
+      );
     }
+
+    // Start from the server-rendered count; read it before text() rewrites it.
+    const [count, setCount] = signal(Number(label.textContent));
 
     text(label, count);
     on(dec, "click", () => setCount((value) => value - 1));
@@ -70,11 +73,14 @@ if (root) {
 
   enhance(root, (scope) => {
     const button = scope.querySelector("button");
-    // style() writes inline CSS, so the panel has to be an HTMLElement.
+    // style() and the `hidden` property both need more than the bare Element
+    // querySelector() returns, so the panel is narrowed below.
     const panel = scope.querySelector(".panel");
 
     if (!button || !(panel instanceof HTMLElement)) {
-      return;
+      throw new Error(
+        "[data-disclosure] needs a <button> and an HTML .panel inside it.",
+      );
     }
 
     text(button, () => (open() ? "Close" : "Open"));
@@ -119,7 +125,7 @@ if (form) {
 
     // prop() writes an IDL property, so narrow to the concrete element type.
     if (!(button instanceof HTMLButtonElement)) {
-      return;
+      throw new Error("[data-save-form] needs a submit <button> inside it.");
     }
 
     prop(button, "disabled", saving);
@@ -231,7 +237,7 @@ if (clock) {
     const label = scope.querySelector("time"); // <time> selected from scope
 
     if (!label) {
-      return;
+      throw new Error("[data-clock] needs a <time> inside it.");
     }
 
     const id = setInterval(() => {
@@ -403,7 +409,7 @@ if (panel) {
     const toggle = scope.querySelector("#toggle"); // <button id="toggle">
 
     if (!toggle) {
-      return;
+      throw new Error("[data-panel] needs #toggle inside it.");
     }
 
     on(toggle, "click", () => setOpen((value) => !value));
@@ -427,15 +433,17 @@ changes leave the open panel - and any state inside it - untouched.
 
 If a branch throws during a later flip, structural reconciliation stops and the
 region must be disposed and recreated. See
-[Region render failures](/docs/dom#region-render-failures) for the shared
-`when()` / `each()` failure rule.
+[Region failures](/docs/dom#region-failures) for the shared `when()` / `each()`
+failure rule, which covers a throwing condition and cleanup as well.
 
 ## Render a keyed list with `each()`
 
 `each()` renders one owner scope per item and reconciles by `key`. Persistent
 keys keep their DOM (moved when needed), new keys mount in list order, and
 removed keys dispose. Keys must be unique; a duplicate throws before
-reconciliation changes the committed DOM.
+reconciliation changes the committed DOM. On an update that error also stops the
+list for good - later writes are ignored - so de-duplicate before you set (see
+[Region failures](/docs/dom#region-failures)).
 
 ```html
 <ul data-todos></ul>
@@ -476,6 +484,9 @@ function addTodo(label) {
 Because rows are keyed, render runs once per `id`. Its item and index arguments
 are accessors: a fresh object with the same key updates `todo()`, and reordering
 updates the index accessor while moving existing DOM instead of rebuilding it.
+
+The `<ul>` starts empty on purpose: `each()` does not discover or hydrate rows
+already in it, so server-rendered rows would stay alongside the ones it renders - see [Server-rendered lists](/docs/dom#server-rendered-lists).
 
 Use `options.before` on either operator to insert the region before an existing
 child of the parent instead of appending it.
@@ -585,7 +596,9 @@ if (list && template instanceof HTMLTemplateElement) {
       const remove = clone.querySelector("button");
 
       if (!row || !label || !remove) {
-        return;
+        throw new Error(
+          "[data-todo-row] needs an <li> with [data-label] and a <button>.",
+        );
       }
 
       text(label, () => todo().label); // live item accessor
@@ -638,7 +651,9 @@ if (section) {
     const status = scope.querySelector("[role='status']");
 
     if (!button || !status) {
-      return;
+      throw new Error(
+        "[data-profile] needs a <button> and a [role='status'] inside it.",
+      );
     }
 
     const [message, setMessage] = signal("Not loaded.");

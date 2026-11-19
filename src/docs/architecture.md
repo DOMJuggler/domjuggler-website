@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-11-13"
+publicationDate: "2026-11-19"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -103,8 +103,8 @@ The rules the implementation relies on. Changing any of them is an
 architectural decision, not a refactor:
 
 - **Module-singleton state** (`activeComputation` and `activeOwner` in
-  `execution-context.ts`; `batchDepth`, `executionDepth`, and `effectQueue` in
-  `graph.ts`) - hence one domjuggler per page.
+  `execution-context.ts`; `batchDepth`, `executionDepth`, `effectQueue`, and
+  `nextEffectId` in `graph.ts`) - hence one domjuggler per page.
 - **`clearOwner` (re-run) does not run finalizers; `disposeOwner` (permanent)
   does.** Permanent disposal runs finalizers, recursively disposes child
   owners, then runs user cleanups - so a memo child is finalized before an
@@ -118,12 +118,37 @@ architectural decision, not a refactor:
 - **Flush happens only at `batchDepth === 0 && executionDepth === 0`** -
   synchronous outside computations, queued and deduplicated inside them. Event
   handlers are not auto-batched.
+- **Pending effects run in creation order**, by an id assigned before an
+  effect's first run. The queue stays a plain array while effects arrive in
+  that order and becomes a min-heap after the first out-of-order arrival, so
+  the common flush keeps O(1) steps. An effect is always older than anything
+  its runs create, so a region's controlling effect runs before the bindings in
+  its branches and rows and can dispose them first. Subscription order cannot
+  provide this: each rerun re-tracks its sources and moves the computation
+  behind subscribers that did not rerun.
+- **The runaway guard is a work budget, not a cycle detector.** Every queued
+  effect carries the length of the chain of effect runs that queued it: 1 for a
+  write made outside a flush, otherwise one more than the effect whose run made
+  the write. An effect past 1,000 runs in a flush is cut off once runs × depth
+  exceeds 1,000,000, so at depth d it gets max(1,000, 1,000,000 ÷ d) runs -
+  never fewer than the flat 1,000-run limit this replaced. Runs alone would
+  mistake a shallow fan-in for a loop, because creation order reruns an older
+  reader once per younger writer; depth alone would mistake a long cascade for
+  one. An effect that a cycle reruns once per lap gains a level on every run
+  and is stopped after 1,000 runs; one rerun many times per lap is stopped
+  later, and the product bounds the work either way. The price is false
+  positives on updates that are deep and wide at once: a fan-in at the end of a
+  chain of about 1,000 effect runs still gets only 1,000 runs. Telling that
+  apart from a cycle would mean tracking which run queued which.
 - **Binding writes are untracked**, so a write's own reads never become
   dependencies.
 - **Region branch and row scopes parent to the region owner, not to the
   controlling effect**, so they survive effect re-runs.
 - **`each()` renders once per key.** Identity is the key; per-row reactivity
-  comes from signals, not from re-running `render`.
+  comes from signals, not from re-running `render`. Reconciliation moves only
+  rows outside a longest increasing subsequence of their old positions, and
+  makes every move after every new row has rendered, so a render failure leaves
+  the committed rows where they were.
 - **Island async work is token-guarded.** Stale results are discarded and
   disposed; scheduled failures go to `onError`, direct `hydrate()` rejects.
 
@@ -169,6 +194,8 @@ source guard (`check:sinks`), validates Markdown links/anchors (`check:links`),
 type-checks opted-in doc snippets (`check:snippets`),
 typechecks the library, example sources, and Node-side tooling scripts
 (`typecheck:scripts`), runs the full Chromium + Firefox + WebKit test matrix,
-validates package/type exports, and verifies publish contents. GitHub Actions
-runs this same gate on pushes and pull requests, and `prepublishOnly` runs it
-before publishing.
+reruns the browser suite on all three engines against the built standalone and
+split output, where a bundler or minifier change could alter behavior the
+source tests cannot see (`test:dist`), validates package/type exports, and
+verifies publish contents. GitHub Actions runs this same gate on pushes and pull
+requests, and `prepublishOnly` runs it before publishing.

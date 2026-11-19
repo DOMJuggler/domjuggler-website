@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Lifecycle & cleanup"
-publicationDate: "2026-11-13"
+publicationDate: "2026-11-19"
 tags:
   - Concepts
 excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
@@ -28,7 +28,9 @@ larger widgets.
    by `enhance()` or `mount()` before removing that DOM.
 3. Inside `enhance()`, `mount()`, or `root()`, DOM bindings and `on()` are
    owned automatically. Nested `enhance()` / `mount()` scopes and their
-   setup-returned cleanups are owned too.
+   setup-returned cleanups are owned too. Islands are the exception: a
+   `scan()` or `hydrate()` made inside a scope is not released with it, so
+   register its release with `onCleanup()` (see the table below).
 4. For timers, observers, subscriptions, sockets, or anything else the library
    did not create, register cleanup with `onCleanup()`.
 5. Cleanups are safe to call more than once.
@@ -134,6 +136,8 @@ generation.
     <tr><td><code>when(parent, condition, render)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
     <tr><td><code>each(parent, list, key, render)</code></td><td>scope owns it</td><td>keep returned cleanup</td></tr>
     <tr><td><code>setInterval</code>, observers, external subscriptions</td><td>use <code>onCleanup()</code></td><td>clean up yourself</td></tr>
+    <tr><td><code>runtime.scan(root)</code></td><td><strong>not owned</strong>: <code>onCleanup(runtime.scan(root))</code></td><td>keep returned cleanup</td></tr>
+    <tr><td><code>runtime.hydrate(element)</code></td><td><strong>not owned</strong>: <code>onCleanup(() =&gt; runtime.dispose(element))</code></td><td>call <code>runtime.dispose(element)</code></td></tr>
     <tr><td>island <code>init()</code></td><td>return cleanup from <code>init()</code></td><td>runtime calls returned cleanup</td></tr>
   </tbody>
 </table>
@@ -197,9 +201,10 @@ const cleanup = enhance(demo, (root) => {
   const button = root.querySelector("button"); // <button>
   const panel = root.querySelector(".panel"); // .panel element
 
-  // style() writes inline CSS, so the panel has to be an HTMLElement.
+  // style() and the `hidden` property both need more than the bare Element
+  // querySelector() returns, so narrow the panel.
   if (!button || !(panel instanceof HTMLElement)) {
-    return;
+    throw new Error("#demo needs a <button> and an HTML .panel inside it.");
   }
 
   text(button, () => (open() ? "Close" : "Open"));
@@ -291,11 +296,16 @@ its own lifecycle.
 active branch or list row runs inside its own owner scope.
 
 - swapping a `when()` branch disposes the previous branch's effects, cleanups,
-  and DOM before the next branch renders
+  and DOM before the next branch renders, and before any of that branch's own
+  bindings can react to the change that removed it
 - if an incoming branch or row throws during a reactive update, its partial
   scope is disposed and structural reconciliation stops; `when()` remains empty,
   while `each()` keeps its previously committed rows and their bindings alive.
   Dispose and recreate the region before retrying
+- any other error that escapes a region's update stops it the same way - a
+  duplicate key, a throwing `condition`, `list`, or `key` callback, a throwing
+  outgoing cleanup. It surfaces once; later writes are then ignored without
+  another error (see [Region failures](/docs/dom#region-failures))
 - if a later `when()` condition, render, fallback, or outgoing branch cleanup
   calls the region's own cleanup, the current swap stops, any in-progress scope
   is rolled back, and the disposed region stays empty
@@ -592,5 +602,5 @@ Before removing or replacing DOM, ask:
 - Did I create a `when()` or `each()` region outside a scope? Call its cleanup.
 - Did I create timers, observers, sockets, or third-party widgets? Register or
   call their cleanup.
-- Did an island runtime discover this DOM? Call the scan cleanup or
-  `runtime.destroy()`.
+- Did an island runtime scan or hydrate this DOM? Call the scan cleanup,
+  `runtime.dispose(element)`, or `runtime.destroy()`.

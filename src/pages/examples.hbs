@@ -63,20 +63,31 @@
 
 const el = document.querySelector("[data-example-enhance-counter]");
 
-// enhance() binds to existing HTML and OWNS the bindings + listeners inside it,
-// so there's nothing to clean up by hand while the element stays on the page.
-const cleanup = enhance(el, (scope) =&gt; {
-  const output = scope.querySelector("[data-example-count]");
-  const increment = scope.querySelector("[data-example-inc]");
-  const reset = scope.querySelector("[data-example-reset]");
-  const [count, setCount] = signal(0);
+if (el) {
+  // enhance() binds to existing HTML and OWNS its bindings + listeners, so
+  // there's nothing to clean up by hand while the element stays on the page.
+  const cleanup = enhance(el, (scope) =&gt; {
+    const output = scope.querySelector("[data-example-count]");
+    const increment = scope.querySelector("[data-example-inc]");
+    const reset = scope.querySelector("[data-example-reset]");
 
-  text(output, () =&gt; String(count())); // re-runs only when count() changes
-  on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
-  on(reset, "click", () =&gt; setCount(0));
-});
+    if (!output || !increment || !reset) {
+      throw new Error(
+        "[data-example-enhance-counter] needs its count and both buttons.",
+      );
+    }
 
-// cleanup(); // call this before you remove the element from the page</code></pre>
+    // Start from the rendered count; read it before text() rewrites it.
+    const start = Number(output.textContent);
+    const [count, setCount] = signal(start);
+
+    text(output, () =&gt; String(count())); // re-runs only when count() changes
+    on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
+    on(reset, "click", () =&gt; setCount(start));
+  });
+
+  // cleanup(); // call this before you remove the element from the page
+}</code></pre>
           </details>
         </section>
 
@@ -97,32 +108,34 @@ const cleanup = enhance(el, (scope) =&gt; {
 
 const host = document.querySelector("[data-example-mount-app]");
 
-// mount() clears the container, then JS builds and OWNS its contents.
-const cleanup = mount(host, (scope) =&gt; {
-  const [count, setCount] = signal(0);
-  const output = document.createElement("output");
-  const row = document.createElement("div");
-  const increment = document.createElement("button");
-  const reset = document.createElement("button");
+if (host) {
+  // mount() clears the container, then JS builds and OWNS its contents.
+  const cleanup = mount(host, (scope) =&gt; {
+    const [count, setCount] = signal(0);
+    const output = document.createElement("output");
+    const row = document.createElement("div");
+    const increment = document.createElement("button");
+    const reset = document.createElement("button");
 
-  output.className = "widget-count";
-  row.className = "widget-row";
-  increment.type = "button";
-  increment.className = "button button--primary button--sm";
-  increment.textContent = "+ Increment";
-  reset.type = "button";
-  reset.className = "button button--secondary button--sm";
-  reset.textContent = "Reset";
+    output.className = "widget-count";
+    row.className = "widget-row";
+    increment.type = "button";
+    increment.className = "button button--primary button--sm";
+    increment.textContent = "+ Increment";
+    reset.type = "button";
+    reset.className = "button button--secondary button--sm";
+    reset.textContent = "Reset";
 
-  text(output, () =&gt; String(count()));
-  on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
-  on(reset, "click", () =&gt; setCount(0));
+    text(output, () =&gt; String(count()));
+    on(increment, "click", () =&gt; setCount((n) =&gt; n + 1));
+    on(reset, "click", () =&gt; setCount(0));
 
-  row.append(increment, reset);
-  scope.append(output, row);
-});
+    row.append(increment, reset);
+    scope.append(output, row);
+  });
 
-// cleanup() stops the reactive work; it does not restore the old DOM.</code></pre>
+  // cleanup() stops the reactive work; it does not restore the old DOM.
+}</code></pre>
           </details>
         </section>
 
@@ -145,19 +158,21 @@ const cleanup = mount(host, (scope) =&gt; {
 
 const output = document.querySelector("[data-example-time]");
 
-// root() is a lifecycle boundary for reactive work that ISN'T wrapped by
-// enhance()/mount() - here a ticking signal, a binding, and a timer.
-const dispose = root((dispose) =&gt; {
-  const [now, setNow] = signal(new Date());
-  text(output, () =&gt; now().toLocaleTimeString()); // owned by root()
+if (output) {
+  // root() is a lifecycle boundary for reactive work that ISN'T wrapped by
+  // enhance()/mount() - here a ticking signal, a binding, and a timer.
+  const dispose = root((dispose) =&gt; {
+    const [now, setNow] = signal(new Date());
+    text(output, () =&gt; now().toLocaleTimeString()); // owned by root()
 
-  const id = setInterval(() =&gt; setNow(new Date()), 1000);
-  onCleanup(() =&gt; clearInterval(id)); // runs when dispose() is called
+    const id = setInterval(() =&gt; setNow(new Date()), 1000);
+    onCleanup(() =&gt; clearInterval(id)); // runs when dispose() is called
 
-  return dispose;
-});
+    return dispose;
+  });
 
-// dispose(); // stops the clock, the binding, and clears the timer</code></pre>
+  // dispose(); // stops the clock, the binding, and clears the timer
+}</code></pre>
           </details>
         </section>
       </div>
@@ -289,10 +304,18 @@ export function init(el, props) {
     const dec = scope.querySelector("[data-js-dec]");
     const reset = scope.querySelector("[data-js-reset]");
 
-    if (output) text(output, () =&gt; String(count())); // re-runs when count() changes
-    if (inc) on(inc, "click", () =&gt; setCount((n) =&gt; n + 1));
-    if (dec) on(dec, "click", () =&gt; setCount((n) =&gt; n - 1));
-    if (reset) on(reset, "click", () =&gt; setCount(start));
+    // Missing markup is a bug, so name it. A throwing init() is reported
+    // through the runtime's onError, not left as a counter that does nothing.
+    if (!output || !inc || !dec || !reset) {
+      throw new Error(
+        "The counter island needs its count and all three buttons.",
+      );
+    }
+
+    text(output, () =&gt; String(count())); // re-runs when count() changes
+    on(inc, "click", () =&gt; setCount((n) =&gt; n + 1));
+    on(dec, "click", () =&gt; setCount((n) =&gt; n - 1));
+    on(reset, "click", () =&gt; setCount(start));
 
     el.setAttribute("data-hydrated", ""); // lets CSS hide the "waiting…" hint
   });
@@ -346,11 +369,18 @@ export function init(el) {
     const greeting = scope.querySelector("[data-js-greeting]");
     const len = scope.querySelector("[data-js-len]");
 
-    const [name, setName] = signal(input?.value ?? "");
+    if (!input || !greeting || !len) {
+      throw new Error(
+        "The reactive-bindings island needs its input, greeting, and length.",
+      );
+    }
 
-    if (input) on(input, "input", (e) =&gt; setName(e.target.value));
-    if (greeting) text(greeting, () =&gt; name().trim() || "stranger");
-    if (len) text(len, () =&gt; String(name().length));
+    // The live value, not the attribute: the browser may have restored text.
+    const [name, setName] = signal(input.value);
+
+    on(input, "input", (e) =&gt; setName(e.target.value));
+    text(greeting, () =&gt; name().trim() || "stranger");
+    text(len, () =&gt; String(name().length));
 
     el.setAttribute("data-hydrated", "");
   });
@@ -391,7 +421,7 @@ export function init(el) {
 // each(parent, list, key, render) reconciles the list by KEY (here item.id, not
 // the array index), so each row keeps its own DOM across add / remove / reorder.
 // Keys must be unique; a duplicate throws before reconciliation changes the
-// committed DOM.
+// committed DOM, and on a later update it stops the list for good.
 // Everything created inside a row's render - including its "Remove" listener -
 // is owned by that row's scope and torn down when the row leaves the list.
 
@@ -403,53 +433,54 @@ export function init(el) {
     const input = scope.querySelector("[data-js-input]");
     const list = scope.querySelector("[data-js-list]");
 
+    if (!form || !input || !list) {
+      throw new Error(
+        "The dynamic-list island needs its form, input, and list.",
+      );
+    }
+
     let nextId = 3;
     const [items, setItems] = signal([
       { id: 1, label: "Enhance the DOM" },
       { id: 2, label: "Ship less JavaScript" },
     ]);
 
-    if (form) {
-      on(form, "submit", (event) =&gt; {
-        event.preventDefault();
-        const value = (input?.value || "").trim();
-        if (!value) return;
-        setItems((arr) =&gt; [...arr, { id: nextId++, label: value }]);
-        if (input) {
-          input.value = "";
-          input.focus();
-        }
-      });
-    }
+    on(form, "submit", (event) =&gt; {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value) return;
+      setItems((arr) =&gt; [...arr, { id: nextId++, label: value }]);
+      input.value = "";
+      input.focus();
+    });
 
-    if (list) {
-      // render runs once per key; item() supplies the current row value.
-      each(list, items, (item) =&gt; item.id, (item) =&gt; {
-        const li = document.createElement("li");
-        li.className = "widget-list__item";
+    // The &lt;ul&gt; arrives empty: each() renders every row and owns it.
+    // render runs once per key; item() supplies the current row value.
+    each(list, items, (item) =&gt; item.id, (item) =&gt; {
+      const li = document.createElement("li");
+      li.className = "widget-list__item";
 
-        const label = document.createElement("span");
-        text(label, () =&gt; item().label);
+      const label = document.createElement("span");
+      text(label, () =&gt; item().label);
 
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.textContent = "Remove";
-        on(remove, "click", () =&gt; {
-          setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item().id));
-        });
-
-        li.append(label, remove);
-        return li;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      on(remove, "click", () =&gt; {
+        setItems((arr) =&gt; arr.filter((x) =&gt; x.id !== item().id));
       });
 
-      // when(parent, condition, render): shows a message only while the list is empty.
-      when(list, () =&gt; items().length === 0, () =&gt; {
-        const li = document.createElement("li");
-        li.className = "widget-empty";
-        li.textContent = "Nothing here - add an item above.";
-        return li;
-      });
-    }
+      li.append(label, remove);
+      return li;
+    });
+
+    // when(parent, condition, render): shows a message only while the list is empty.
+    when(list, () =&gt; items().length === 0, () =&gt; {
+      const li = document.createElement("li");
+      li.className = "widget-empty";
+      li.textContent = "Nothing here - add an item above.";
+      return li;
+    });
 
     el.setAttribute("data-hydrated", "");
   });
@@ -523,6 +554,12 @@ export function init(el) {
     const statusEl = scope.querySelector("[data-js-status]");
     const output = scope.querySelector("[data-js-output]");
 
+    if (!button || !statusEl || !output) {
+      throw new Error(
+        "The async-data island needs its load button, status, and output.",
+      );
+    }
+
     const [state, setState] = signal("idle"); // idle | loading | done
     let pendingRequest = null;
 
@@ -531,34 +568,30 @@ export function init(el) {
       pendingRequest?.abort();
     });
 
-    if (statusEl) {
-      text(statusEl, () =&gt; state());
-      effect(() =&gt; statusEl.classList.toggle("is-loading", state() === "loading"));
-    }
+    text(statusEl, () =&gt; state());
+    effect(() =&gt; statusEl.classList.toggle("is-loading", state() === "loading"));
 
-    if (button) {
-      on(button, "click", async () =&gt; {
-        if (state() === "loading") return;
+    on(button, "click", async () =&gt; {
+      if (state() === "loading") return;
 
-        const controller = new AbortController();
-        pendingRequest = controller;
+      const controller = new AbortController();
+      pendingRequest = controller;
 
-        setState("loading");
-        if (output) output.textContent = "Loading…";
+      setState("loading");
+      output.textContent = "Loading…";
 
-        try {
-          await wait(600 + Math.random() * 600, controller.signal);
-          if (controller.signal.aborted) return;
+      try {
+        await wait(600 + Math.random() * 600, controller.signal);
+        if (controller.signal.aborted) return;
 
-          if (output) output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
-          setState("done");
-        } finally {
-          if (pendingRequest === controller) {
-            pendingRequest = null;
-          }
+        output.textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+        setState("done");
+      } finally {
+        if (pendingRequest === controller) {
+          pendingRequest = null;
         }
-      });
-    }
+      }
+    });
 
     el.setAttribute("data-hydrated", "");
   });
@@ -589,16 +622,22 @@ export function init(el) {
             <pre><code class="language-js">// Island module: lazy panel.
 //
 // data-client="idle" uses requestIdleCallback when available, or a short
-// timer fallback. It stamps the activation time to show when init() ran.
+// timer fallback where it is missing (Safari, at the time of writing). It
+// stamps the activation time to show when init() ran.
 import { enhance } from "domjuggler";
 
 export function init(el) {
   return enhance(el, (scope) =&gt; {
     const target = scope.querySelector("[data-js-when]");
-    if (target) {
-      const time = new Date().toLocaleTimeString();
-      target.textContent = `Hydrated at ${time} using the idle strategy.`;
+
+    if (!target) {
+      throw new Error(
+        "The lazy-panel island needs its [data-js-when] readout.",
+      );
     }
+
+    const time = new Date().toLocaleTimeString();
+    target.textContent = `Hydrated at ${time} using the idle strategy.`;
     el.setAttribute("data-hydrated", "");
   });
 }</code></pre>

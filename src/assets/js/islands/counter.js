@@ -29,10 +29,18 @@ export function init(el, props) {
     const dec = scope.querySelector("[data-js-dec]");
     const reset = scope.querySelector("[data-js-reset]");
 
-    if (output) text(output, () => String(count())); // re-runs when count() changes
-    if (inc) on(inc, "click", () => setCount((n) => n + 1));
-    if (dec) on(dec, "click", () => setCount((n) => n - 1));
-    if (reset) on(reset, "click", () => setCount(start));
+    // Missing markup is a bug, so name it. A throwing init() is reported
+    // through the runtime's onError, not left as a counter that does nothing.
+    if (!output || !inc || !dec || !reset) {
+      throw new Error(
+        "The counter island needs its count and all three buttons.",
+      );
+    }
+
+    text(output, () => String(count())); // re-runs when count() changes
+    on(inc, "click", () => setCount((n) => n + 1));
+    on(dec, "click", () => setCount((n) => n - 1));
+    on(reset, "click", () => setCount(start));
 
     el.setAttribute("data-hydrated", ""); // lets CSS hide the "waiting…" hint
   });

@@ -54,7 +54,7 @@ src/
 
 `src/assets/js/domjuggler.js` is the standalone build, committed as a vendor
 file (like `lunr.js`). The current copy is built from library revision
-`6ec0489f4bba8e7aae180bd54f509eb85dda91e6`. To update, copy a freshly built
+`db6ccd5ef314ac3331c90c05a9473a7e23ee5d0c`. To update, copy a freshly built
 artifact from the same revision as the documentation:
 
 ```bash

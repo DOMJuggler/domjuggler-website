@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-13"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -157,7 +157,7 @@ The repo keeps separate unit and browser projects:
 
 - unit tests cover the reactive graph and public exports
 - browser tests cover DOM bindings, anchored `when()`/`each()` regions, cleanup
-  ownership, mount/enhance behavior, and islands lifecycle smoke paths
+  ownership, mount/enhance behavior, and the islands runtime lifecycle
 
 `npm run check` is the single gate: it builds the package and all Vite examples,
 syncs the standalone demo, browser-smokes the built examples in Chromium under

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Core reactivity"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-13"
 tags:
   - Concepts
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
@@ -128,6 +128,8 @@ Behavior:
 - reruns when tracked sources change
 - returns a cleanup function
 - cleanups registered during the effect run execute before rerun and on disposal
+- the callback may also return a cleanup function, which runs at those same
+  points
 - the callback must be synchronous; Promise-returning callbacks are rejected by
   the types and at runtime
 

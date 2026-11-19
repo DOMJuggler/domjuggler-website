@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-09-19"
+publicationDate: "2026-11-13"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -306,7 +306,7 @@ Notes:
 - declaration priority is outside this helper's model; use a stylesheet or
   `node.style.setProperty(name, value, "important")` when priority is required
 
-## `on(target, type, handler, options)`
+## `on(target, type, handler, options?)`
 
 Adds an event listener and returns cleanup.
 

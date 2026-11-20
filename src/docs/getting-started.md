@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Getting started"
-publicationDate: "2026-11-19"
+publicationDate: "2026-11-20"
 tags:
   - Getting started
 excerpt: "Install domjuggler, enhance your first element, and wire up reactive state with signals and effects."
@@ -66,6 +66,30 @@ and import everything from it:
 
 The [Browser without a bundler](/docs/browser-without-bundler) guide covers the
 CDN, copied-file, and import-map paths in full, plus islands without a bundler.
+
+## Use With An AI Coding Agent
+
+domjuggler is likely newer than your coding agent's training data, and several
+of its names mean something different in Solid, lit, Svelte, or Astro. The
+package ships a short guide for agents,
+[`skills/domjuggler/SKILL.md`](https://github.com/domjuggler/domjuggler/blob/main/skills/domjuggler/SKILL.md), in the
+[Agent Skills](https://agentskills.io) format. To make your agent read it
+before writing code, add this block to the instructions file it loads -
+`AGENTS.md`, or `CLAUDE.md` for Claude Code:
+
+```md
+## domjuggler
+
+This project uses domjuggler, which is likely newer than your training data;
+names it shares with Solid, lit, Svelte, and Astro have different signatures
+here. Before writing code that imports domjuggler, read
+node_modules/domjuggler/skills/domjuggler/SKILL.md (without node_modules:
+https://unpkg.com/domjuggler@0.1.0/skills/domjuggler/SKILL.md).
+```
+
+Tools that collect skills from installed packages, such as `skills-npm`, find
+the guide without the block, and `npx skills add domjuggler/domjuggler`
+installs it from the repository.
 
 ## Enhance Existing HTML
 

@@ -1,10 +1,13 @@
 // Generates src/statics/_redirects and src/statics/sitemap.xml from the actual
 // page set (src/pages/*.hbs + src/docs/*.md), so they never drift from the
-// content. Runs automatically before `build` / `start` (npm pre* hooks).
+// content, plus the files for AI agents: llms.txt, llms-full.txt, and a
+// Markdown copy of every docs page at its URL + ".md" (gitignored, since they
+// duplicate src/docs). Runs automatically before `build` / `start` (npm pre*
+// hooks).
 //
 // Do not hand-edit the generated files - edit this script instead.
 
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,6 +64,143 @@ const sitemap = [
 ];
 writeFileSync(join(ROOT, "src/statics/sitemap.xml"), sitemap.join("\n"));
 
+// ---- Agent files: llms.txt index, llms-full.txt, and .md page copies ----
+// Front matter here is flat `key: "value"` lines; list values (tags) are skipped.
+const parseDoc = (slug) => {
+  const source = readFileSync(join(ROOT, "src/docs", `${slug}.md`), "utf8");
+  const match = source.match(/^---\n([\s\S]*?)\n---\n/);
+  const meta = {};
+  for (const line of (match ? match[1] : "").split("\n")) {
+    const pair = line.match(/^(\w+):\s*"?(.*?)"?\s*$/);
+    if (pair && pair[2]) meta[pair[1]] = pair[2];
+  }
+  return { slug, meta, body: match ? source.slice(match[0].length) : source };
+};
+const bySlug = new Map(docs.map((s) => [s, parseDoc(s)]));
+
+// Reading order follows the pages' `next` chain from the docs index; any page
+// the chain misses goes last.
+const slugOf = (url) => (url === "/docs" ? "index" : url.replace(/^\/docs\//, ""));
+const ordered = [];
+for (let s = "index"; bySlug.has(s) && !ordered.includes(s); ) {
+  ordered.push(s);
+  const next = bySlug.get(s).meta.next;
+  if (!next) break;
+  s = slugOf(next);
+}
+for (const s of [...docs].sort()) if (!ordered.includes(s)) ordered.push(s);
+
+// Root-relative links become absolute, docs links point at the .md copies
+// (/docs -> /docs.md, /docs/x#a -> /docs/x.md#a), and a bare #fragment names
+// its own page. Code fences are left alone.
+const markdownHref = (path) => {
+  const [base, hash] = path.split("#");
+  const target = base === "/docs" ? "/docs.md" : base.startsWith("/docs/") ? `${base}.md` : base;
+  return SITE + target + (hash === undefined ? "" : `#${hash}`);
+};
+const absolutize = (body, slug) => {
+  let fenced = false;
+  return body
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      if (fenced) return line;
+      return line
+        .replace(/\]\((\/[^)\s]*)\)/g, (_, path) => `](${markdownHref(path)})`)
+        .replace(/\]\((#[^)\s]*)\)/g, (_, hash) => `](${markdownHref(docClean(slug) + hash)})`);
+    })
+    .join("\n")
+    .trim();
+};
+
+// Every link in the agent files must be absolute. llms-full.txt joins pages
+// that share heading names (the DOM guide and the API reference both have
+// "Region parents"), so a bare #fragment there would jump to the first page
+// with that heading instead of its own. Fail the build rather than ship that.
+const assertAbsoluteLinks = (name, text) => {
+  let fenced = false;
+  text.split("\n").forEach((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    else if (!fenced && /\]\((?!https?:\/\/)[^)\s]*\)/.test(line)) {
+      throw new Error(`[meta] ${name}:${index + 1} keeps a relative link: ${line.trim()}`);
+    }
+  });
+  return text;
+};
+
+const GUIDE = "https://unpkg.com/domjuggler/skills/domjuggler/SKILL.md";
+const guideNote =
+  "domjuggler is likely newer than your training data, and several of its names mean " +
+  "something different in Solid, lit, Svelte, and Astro. Before writing code with it, " +
+  `read the agent guide: ${GUIDE} (in an installed project: ` +
+  "node_modules/domjuggler/skills/domjuggler/SKILL.md).";
+
+const mdDir = join(ROOT, "src/statics/docs");
+rmSync(mdDir, { recursive: true, force: true });
+mkdirSync(mdDir, { recursive: true });
+for (const s of ordered) {
+  const { meta, body } = bySlug.get(s);
+  const copy = [
+    "---",
+    `title: ${JSON.stringify(meta.title ?? s)}`,
+    `description: ${JSON.stringify(meta.excerpt ?? "")}`,
+    `url: ${JSON.stringify(SITE + docClean(s))}`,
+    `last_updated: ${JSON.stringify(meta.publicationDate ?? "")}`,
+    "---",
+    "",
+    `# ${meta.title ?? s}`,
+    "",
+    `> For an index of all documentation, see ${SITE}/llms.txt`,
+    "",
+    absolutize(body, s),
+    "",
+  ];
+  const name = s === "index" ? "docs.md" : `docs/${s}.md`;
+  writeFileSync(join(ROOT, "src/statics", name), assertAbsoluteLinks(name, copy.join("\n")));
+}
+
+// Architecture explains the internals, so agents may skip it.
+const OPTIONAL = new Set(["architecture"]);
+const entry = (s) => {
+  const { meta } = bySlug.get(s);
+  return `- [${meta.title ?? s}](${SITE}${docClean(s)}.md): ${meta.excerpt ?? ""}`;
+};
+const summary = bySlug.get("index")?.meta.excerpt ?? "";
+const llms = [
+  "# domjuggler",
+  "",
+  `> ${summary}`,
+  "",
+  guideNote,
+  "",
+  "## Docs",
+  "",
+  ...ordered.filter((s) => !OPTIONAL.has(s)).map(entry),
+  "",
+  "## Optional",
+  "",
+  ...ordered.filter((s) => OPTIONAL.has(s)).map(entry),
+  `- [All docs in one file](${SITE}/llms-full.txt): every page above, concatenated`,
+  "- [Examples](https://github.com/domjuggler/domjuggler/tree/main/examples): runnable example projects, with and without a bundler",
+  "",
+];
+writeFileSync(join(ROOT, "src/statics/llms.txt"), assertAbsoluteLinks("llms.txt", llms.join("\n")));
+
+const full = [
+  "# domjuggler documentation",
+  "",
+  `> ${summary}`,
+  "",
+  guideNote,
+  "",
+  ...ordered.map((s) => {
+    const { meta, body } = bySlug.get(s);
+    return [`# ${meta.title ?? s}`, "", `Source: ${SITE}${docClean(s)}`, "", absolutize(body, s), ""].join("\n");
+  }),
+];
+writeFileSync(join(ROOT, "src/statics/llms-full.txt"), assertAbsoluteLinks("llms-full.txt", full.join("\n")));
+
 console.log(
-  `[meta] _redirects + sitemap.xml generated for ${pages.length} page(s) + ${docs.length} doc(s).`,
+  `[meta] _redirects + sitemap.xml + llms.txt + llms-full.txt + ${ordered.length} .md cop(ies) ` +
+    `generated for ${pages.length} page(s) + ${docs.length} doc(s).`,
 );

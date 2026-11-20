@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Browser without a bundler"
-publicationDate: "2026-11-19"
+publicationDate: "2026-11-20"
 tags:
   - Getting started
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
@@ -84,6 +84,11 @@ Notes:
   [One instance per page](/docs/architecture#one-instance-per-page)).
 - esm.sh re-bundles the published npm package. A network request is required
   at load time.
+- **Only npm-file CDNs allowed?** Some environments, AI-built pages among
+  them, load scripts only from CDNs such as jsDelivr or unpkg, which serve npm
+  files as published. Import the single-file build from one of them instead,
+  `https://cdn.jsdelivr.net/npm/domjuggler@0.1.0/dist/standalone/domjuggler.js`:
+  it is the same file the self-hosted path below copies.
 
 ## 2. Self-hosted single file (recommended for production)
 

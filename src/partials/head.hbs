@@ -9,6 +9,7 @@
   <title>{{#if title}}{{title}} · domjuggler{{else}}domjuggler - Fine-grained reactivity for the browser{{/if}}</title>
   <meta name="description" content="{{#if description}}{{description}}{{else}}A tiny, fine-grained reactive library for enhancing server-rendered HTML. No bundler, no framework - just the DOM.{{/if}}" />
   {{#if ogUrl}}<link rel="canonical" href="{{ogUrl}}" />{{/if}}
+  {{#if docsPage}}{{#if ogUrl}}<link rel="alternate" type="text/markdown" href="{{ogUrl}}.md" />{{/if}}{{/if}}
 
   <!-- Favicons / PWA -->
   <link rel="icon" href="/assets/images/favicon.png" sizes="32x32" type="image/png" />

@@ -56,8 +56,9 @@ Keep these deliberate differences:
 ## Generated Files
 
 `npm run build` regenerates `src/jsonData/posts.json` (the search index),
-`src/statics/sitemap.xml`, and `src/statics/_redirects`. Never hand-edit them
-or `build/`.
+`src/statics/sitemap.xml`, `src/statics/_redirects`, and the gitignored agent
+files (`llms.txt`, `llms-full.txt`, and a Markdown copy of every docs page at
+its URL plus `.md`). Never hand-edit them or `build/`.
 
 ## Verifying
 

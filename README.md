@@ -47,14 +47,14 @@ src/
 │   │   ├── theme/sidebar/toc/search/command-palette/code-copy/tabs.js
 │   │   └── islands/       # live-demo island modules
 │   └── images/            # two-colour logo + favicon set + OG card
-└── statics/               # copied to build root (_redirects, robots, sitemap, manifest)
+└── statics/               # copied to build root (_redirects, robots, sitemap, manifest, agent files)
 ```
 
 ## Updating the vendored domjuggler
 
 `src/assets/js/domjuggler.js` is the standalone build, committed as a vendor
 file (like `lunr.js`). The current copy is built from library revision
-`de8b14e85c0469a41ca5a2dc6d028a53bee10b94`. To update, copy a freshly built
+`ef5efefb1bd628bdb13ad3ac91372f08cc42ddab`. To update, copy a freshly built
 artifact from the same revision as the documentation:
 
 ```bash
@@ -72,7 +72,10 @@ The docs pages mirror the library's Markdown docs; the sync rules live in
 Netlify: build command `npm run build`, publish directory `build`.
 `src/statics/_redirects` and `src/statics/sitemap.xml` are **generated** from the
 page set by `scripts/generate-meta.mjs` (wired as the `prebuild`/`prestart` npm
-hooks, so they regenerate on every build and never drift). `_redirects`
+hooks, so they regenerate on every build and never drift). The same script
+writes the files for AI agents: `/llms.txt`, `/llms-full.txt`, and a Markdown
+copy of every docs page at its URL plus `.md` (gitignored, since they duplicate
+`src/docs/`). `_redirects`
 canonicalises `.html` URLs to the clean, no-trailing-slash form.
 
 ## License

@@ -3,7 +3,7 @@
 Guide for agents working on the domjuggler documentation website. It exists to
 prevent three mistakes: docs drifting from the library, hand-edited generated
 or vendored files, and undone site conventions. [README.md](./README.md) covers
-the stack, layout, and commands.
+the stack and commands.
 
 ## Source of Truth
 
@@ -11,8 +11,7 @@ The library ([domjuggler/domjuggler](https://github.com/domjuggler/domjuggler),
 usually at `../domjuggler`) owns the documentation. Never edit it from here;
 report library text that looks wrong instead of diverging.
 
-- `src/docs/*.md` mirror the library's `docs/*.md` (`README.md` → `index.md`)
-  at the revision recorded in README.md.
+- `src/docs/*.md` mirror the library's `docs/*.md` (`README.md` → `index.md`).
 - No website-only docs pages. When the library adds, removes, or renames a doc,
   do the same here: the page (its `tags` name the sidebar group search uses),
   `src/partials/docs-sidebar-left.hbs`, the neighbours' `prev`/`next` front
@@ -44,8 +43,7 @@ Keep these deliberate differences:
 ## Runtime and Examples
 
 - `src/assets/js/domjuggler.js` is `dist/standalone/domjuggler.js` built from a
-  clean library checkout at the docs' revision. Never hand-edit it; update the
-  revision in README.md.
+  clean library checkout at the docs' revision. Never hand-edit it.
 - Site modules import only the bare `domjuggler` specifier. The import map's
   absolute `/assets/js/domjuggler.js` target keeps one instance per page.
 - After an API change, update together: `src/assets/js/islands/*`, their exact

@@ -6,10 +6,17 @@
       <span>domjuggler</span>
     </a>
 
+    {{!-- activePage names the current page's menu link: "examples"
+          (examples.hbs), "api" (api.md's front matter), or "docs" (the docs
+          layout's default). Handlebars has no `eq`, so each link passes its
+          own name as a flag, and lookup reads the flag activePage names. --}}
+    {{#*inline "site-nav-link"}}
+      <a class="site-nav__link" href="{{href}}"{{#if (lookup this activePage)}} aria-current="page"{{/if}}>{{label}}</a>
+    {{/inline}}
     <nav class="site-nav" aria-label="Primary">
-      <a class="site-nav__link" href="/docs">Docs</a>
-      <a class="site-nav__link" href="/examples">Examples</a>
-      <a class="site-nav__link" href="/docs/api">API</a>
+      {{> site-nav-link href="/docs" label="Docs" docs=true}}
+      {{> site-nav-link href="/examples" label="Examples" examples=true}}
+      {{> site-nav-link href="/docs/api" label="API" api=true}}
     </nav>
 
     <div class="header-actions">

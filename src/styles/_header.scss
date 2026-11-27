@@ -82,13 +82,10 @@
     color var(--dur-fast) var(--ease),
     background-color var(--dur-fast) var(--ease);
 
-  &:hover {
-    color: var(--color-text-strong);
-    background: var(--color-hover);
-  }
-
+  &:hover,
   &[aria-current="page"] {
     color: var(--color-text-strong);
+    background: var(--color-hover);
   }
 }
 

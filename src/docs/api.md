@@ -1,5 +1,6 @@
 ---
 layout: "docs"
+activePage: "api"
 title: "API reference"
 publicationDate: "2026-11-27"
 tags:

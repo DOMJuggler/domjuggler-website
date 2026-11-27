@@ -1,4 +1,9 @@
+{{!-- Docs pages mark "Docs" in the menu unless their front matter sets activePage. --}}
+{{#if activePage}}
 {{> head description=excerpt docsPage=true}}
+{{else}}
+{{> head description=excerpt docsPage=true activePage="docs"}}
+{{/if}}
 
 <div class="doc-grid">
   {{> docs-sidebar-left}}

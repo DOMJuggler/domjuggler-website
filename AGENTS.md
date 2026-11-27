@@ -51,6 +51,19 @@ Keep these deliberate differences:
   `command-palette.js`, and the landing page's snippets and size claim.
 - Examples are teaching material: no `innerHTML` or other HTML-string sinks.
 
+## Versions
+
+Every pinned `domjuggler@X.Y.Z` in this repo names the latest release on npm,
+so each library release ends with a website update:
+
+- Docs pages get the new pins only by syncing them from the library; bump any
+  pin in website-authored files by hand.
+- After `npm run build`, this prints only the new version:
+  `git grep -ohE "domjuggler@[0-9]+\.[0-9]+\.[0-9]+" | sort -u`.
+- Unpinned references (`npm install domjuggler`, the agent-guide URL in
+  `scripts/generate-meta.mjs`) already follow the latest release; keep them
+  unpinned. The site's own `package.json` version is unrelated.
+
 ## Generated Files
 
 `npm run build` regenerates `src/jsonData/posts.json` (the search index),

@@ -311,7 +311,8 @@ Behavior:
 
 ### `attr(node, name, value)`
 
-Sets or removes an attribute.
+Sets or removes an attribute with `setAttribute()` / `removeAttribute()`. See
+[when to use `attr()` or `prop()`](/docs/dom#propnode-name-value).
 
 ```js verify
 import { signal } from "domjuggler/core";
@@ -335,7 +336,8 @@ String(open()))`.
 
 ### `prop(node, name, value)`
 
-Writes a DOM property.
+Assigns a property on the element object (`node[name] = value`). See
+[when to use `attr()` or `prop()`](/docs/dom#propnode-name-value).
 
 ```js verify
 import { signal } from "domjuggler/core";

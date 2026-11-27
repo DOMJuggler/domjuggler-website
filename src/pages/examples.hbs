@@ -59,10 +59,10 @@ const el = document.querySelector("[data-example-enhance-counter]");
 if (el) {
   // enhance() binds to existing HTML and OWNS its bindings + listeners, so
   // there's nothing to clean up by hand while the element stays on the page.
-  const cleanup = enhance(el, (scope) =&gt; {
-    const output = scope.querySelector("[data-example-count]");
-    const increment = scope.querySelector("[data-example-inc]");
-    const reset = scope.querySelector("[data-example-reset]");
+  const cleanup = enhance(el, () =&gt; {
+    const output = el.querySelector("[data-example-count]");
+    const increment = el.querySelector("[data-example-inc]");
+    const reset = el.querySelector("[data-example-reset]");
 
     if (!output || !increment || !reset) {
       throw new Error(
@@ -103,7 +103,7 @@ const host = document.querySelector("[data-example-mount-app]");
 
 if (host) {
   // mount() clears the container, then JS builds and OWNS its contents.
-  const cleanup = mount(host, (scope) =&gt; {
+  const cleanup = mount(host, () =&gt; {
     const [count, setCount] = signal(0);
     const output = document.createElement("output");
     const row = document.createElement("div");
@@ -124,7 +124,7 @@ if (host) {
     on(reset, "click", () =&gt; setCount(0));
 
     row.append(increment, reset);
-    scope.append(output, row);
+    host.append(output, row);
   });
 
   // cleanup() stops the reactive work; it does not restore the old DOM.
@@ -251,14 +251,14 @@ function readStart(props) {
 export function init(el, props) {
   // enhance() binds behaviour to the existing markup and OWNS every binding and
   // listener created inside it - they are torn down automatically on cleanup.
-  return enhance(el, (scope) =&gt; {
+  return enhance(el, () =&gt; {
     const start = readStart(props); // from data-props
     const [count, setCount] = signal(start);
 
-    const output = scope.querySelector("[data-js-count]");
-    const inc = scope.querySelector("[data-js-inc]");
-    const dec = scope.querySelector("[data-js-dec]");
-    const reset = scope.querySelector("[data-js-reset]");
+    const output = el.querySelector("[data-js-count]");
+    const inc = el.querySelector("[data-js-inc]");
+    const dec = el.querySelector("[data-js-dec]");
+    const reset = el.querySelector("[data-js-reset]");
 
     // Missing markup is a bug, so name it. A throwing init() is reported
     // through the runtime's onError, not left as a counter that does nothing.
@@ -289,7 +289,7 @@ export function init(el, props) {
             <div class="widget-row">
               <input class="widget-input" type="text" data-js-name placeholder="Type your name…" value="" maxlength="40" />
             </div>
-            <p>Hello, <strong data-js-greeting>stranger</strong>! That's <span data-js-len>0</span> characters.</p>
+            <p>Hello, <strong data-js-greeting>stranger</strong>! You've typed <span data-js-len>0</span> characters.</p>
             <span class="demo__pending">waiting to hydrate…</span>
           </div>
           <details class="demo__source">
@@ -306,7 +306,7 @@ export function init(el, props) {
     /&gt;
     &lt;p&gt;
       Hello, &lt;strong data-js-greeting&gt;stranger&lt;/strong&gt;!
-      That's &lt;span data-js-len&gt;0&lt;/span&gt; characters.
+      You've typed &lt;span data-js-len&gt;0&lt;/span&gt; characters.
     &lt;/p&gt;
     &lt;span class="demo__pending"&gt;waiting to hydrate…&lt;/span&gt;
   &lt;/div&gt;
@@ -320,10 +320,10 @@ export function init(el, props) {
 import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) =&gt; {
-    const input = scope.querySelector("[data-js-name]");
-    const greeting = scope.querySelector("[data-js-greeting]");
-    const len = scope.querySelector("[data-js-len]");
+  return enhance(el, () =&gt; {
+    const input = el.querySelector("[data-js-name]");
+    const greeting = el.querySelector("[data-js-greeting]");
+    const len = el.querySelector("[data-js-len]");
 
     if (!input || !greeting || !len) {
       throw new Error(
@@ -384,10 +384,10 @@ export function init(el) {
 import { enhance, signal, each, when, on, text } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) =&gt; {
-    const form = scope.querySelector("[data-js-form]");
-    const input = scope.querySelector("[data-js-input]");
-    const list = scope.querySelector("[data-js-list]");
+  return enhance(el, () =&gt; {
+    const form = el.querySelector("[data-js-form]");
+    const input = el.querySelector("[data-js-input]");
+    const list = el.querySelector("[data-js-list]");
 
     if (!form || !input || !list) {
       throw new Error(
@@ -505,10 +505,10 @@ function wait(ms, signal) {
 }
 
 export function init(el) {
-  return enhance(el, (scope) =&gt; {
-    const button = scope.querySelector("[data-js-load]");
-    const statusEl = scope.querySelector("[data-js-status]");
-    const output = scope.querySelector("[data-js-output]");
+  return enhance(el, () =&gt; {
+    const button = el.querySelector("[data-js-load]");
+    const statusEl = el.querySelector("[data-js-status]");
+    const output = el.querySelector("[data-js-output]");
 
     if (!button || !statusEl || !output) {
       throw new Error(
@@ -583,8 +583,8 @@ export function init(el) {
 import { enhance } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) =&gt; {
-    const target = scope.querySelector("[data-js-when]");
+  return enhance(el, () =&gt; {
+    const target = el.querySelector("[data-js-when]");
 
     if (!target) {
       throw new Error(

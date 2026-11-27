@@ -6,10 +6,10 @@
 import { enhance, signal, text, on } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) => {
-    const input = scope.querySelector("[data-js-name]");
-    const greeting = scope.querySelector("[data-js-greeting]");
-    const len = scope.querySelector("[data-js-len]");
+  return enhance(el, () => {
+    const input = el.querySelector("[data-js-name]");
+    const greeting = el.querySelector("[data-js-greeting]");
+    const len = el.querySelector("[data-js-len]");
 
     if (!input || !greeting || !len) {
       throw new Error(

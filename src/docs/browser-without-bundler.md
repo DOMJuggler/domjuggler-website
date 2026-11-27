@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Browser without a bundler"
-publicationDate: "2026-11-20"
+publicationDate: "2026-11-27"
 tags:
   - Getting started
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
@@ -51,9 +51,9 @@ specifier:
   const counter = document.querySelector("[data-counter]");
 
   if (counter) {
-    enhance(counter, (root) => {
-      const label = root.querySelector("[data-count]");
-      const button = root.querySelector("[data-increment]");
+    enhance(counter, () => {
+      const label = counter.querySelector("[data-count]");
+      const button = counter.querySelector("[data-increment]");
 
       if (!label || !button) {
         throw new Error(
@@ -122,9 +122,9 @@ curl -fsSL -o vendor/domjuggler.js https://unpkg.com/domjuggler@0.1.0/dist/stand
   const counter = document.querySelector("[data-counter]");
 
   if (counter) {
-    enhance(counter, (root) => {
-      const label = root.querySelector("[data-count]");
-      const button = root.querySelector("[data-increment]");
+    enhance(counter, () => {
+      const label = counter.querySelector("[data-count]");
+      const button = counter.querySelector("[data-increment]");
 
       if (!label || !button) {
         throw new Error(
@@ -230,12 +230,12 @@ function readStart(props) {
 export function init(element, props) {
   const [count, setCount] = signal(readStart(props));
 
-  return mount(element, (scope) => {
+  return mount(element, () => {
     const button = document.createElement("button");
     const label = document.createElement("span");
     button.type = "button";
     button.append("Count: ", label);
-    scope.append(button);
+    element.append(button);
 
     text(label, count);
     on(button, "click", () => setCount((n) => n + 1));

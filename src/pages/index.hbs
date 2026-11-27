@@ -60,7 +60,7 @@
           <div class="widget-row">
             <input class="widget-input" type="text" data-js-name placeholder="Type your name…" value="" maxlength="40" />
           </div>
-          <p>Hello, <strong data-js-greeting>stranger</strong>! That's <span data-js-len>0</span> characters.</p>
+          <p>Hello, <strong data-js-greeting>stranger</strong>! You've typed <span data-js-len>0</span> characters.</p>
           <span class="demo__pending">waiting to hydrate…</span>
         </div>
       </section>
@@ -105,9 +105,9 @@
 const counter = document.querySelector("[data-counter]");
 
 if (counter) {
-  const cleanup = enhance(counter, (scope) =&gt; {
-    const output = scope.querySelector("[data-count]");
-    const button = scope.querySelector("[data-inc]");
+  const cleanup = enhance(counter, () =&gt; {
+    const output = counter.querySelector("[data-count]");
+    const button = counter.querySelector("[data-inc]");
 
     if (!output || !button) {
       throw new Error("[data-counter] needs [data-count] and [data-inc].");
@@ -134,7 +134,7 @@ if (counter) {
 const counter = document.querySelector("[data-counter]");
 
 if (counter) {
-  const cleanup = mount(counter, (scope) =&gt; {
+  const cleanup = mount(counter, () =&gt; {
     const [count, setCount] = signal(0);
 
     const output = document.createElement("output");
@@ -144,7 +144,7 @@ if (counter) {
     button.textContent = "+1";
     on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
 
-    scope.append(output, button);
+    counter.append(output, button);
   });
 
   // Before removing or replacing the mounted region:

@@ -6,8 +6,8 @@
 import { enhance } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) => {
-    const target = scope.querySelector("[data-js-when]");
+  return enhance(el, () => {
+    const target = el.querySelector("[data-js-when]");
 
     if (!target) {
       throw new Error(

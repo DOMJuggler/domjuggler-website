@@ -33,10 +33,10 @@ function wait(ms, signal) {
 }
 
 export function init(el) {
-  return enhance(el, (scope) => {
-    const button = scope.querySelector("[data-js-load]");
-    const statusEl = scope.querySelector("[data-js-status]");
-    const output = scope.querySelector("[data-js-output]");
+  return enhance(el, () => {
+    const button = el.querySelector("[data-js-load]");
+    const statusEl = el.querySelector("[data-js-status]");
+    const output = el.querySelector("[data-js-output]");
 
     if (!button || !statusEl || !output) {
       throw new Error(

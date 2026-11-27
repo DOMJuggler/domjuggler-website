@@ -10,10 +10,10 @@
 import { enhance, signal, each, when, on, text } from "domjuggler";
 
 export function init(el) {
-  return enhance(el, (scope) => {
-    const form = scope.querySelector("[data-js-form]");
-    const input = scope.querySelector("[data-js-input]");
-    const list = scope.querySelector("[data-js-list]");
+  return enhance(el, () => {
+    const form = el.querySelector("[data-js-form]");
+    const input = el.querySelector("[data-js-input]");
+    const list = el.querySelector("[data-js-list]");
 
     if (!form || !input || !list) {
       throw new Error(

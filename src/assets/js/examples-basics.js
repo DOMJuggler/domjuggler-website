@@ -9,10 +9,10 @@ function initEnhanceCounter() {
 
   // enhance() owns every binding and listener created inside it. Because this
   // scope is nested under the page root, enclosing disposal owns it too.
-  enhance(el, (scope) => {
-    const output = scope.querySelector("[data-example-count]");
-    const increment = scope.querySelector("[data-example-inc]");
-    const reset = scope.querySelector("[data-example-reset]");
+  enhance(el, () => {
+    const output = el.querySelector("[data-example-count]");
+    const increment = el.querySelector("[data-example-inc]");
+    const reset = el.querySelector("[data-example-reset]");
 
     if (!output || !increment || !reset) {
       throw new Error(
@@ -35,7 +35,7 @@ function initMountCounter() {
   const host = document.querySelector("[data-example-mount-app]");
   if (!host) return;
 
-  mount(host, (scope) => {
+  mount(host, () => {
     const [count, setCount] = signal(0);
     const output = document.createElement("output");
     const row = document.createElement("div");
@@ -56,7 +56,7 @@ function initMountCounter() {
     on(reset, "click", () => setCount(0));
 
     row.append(increment, reset);
-    scope.append(output, row);
+    host.append(output, row);
   });
 }
 

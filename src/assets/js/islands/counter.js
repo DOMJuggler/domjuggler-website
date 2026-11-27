@@ -20,14 +20,14 @@ function readStart(props) {
 export function init(el, props) {
   // enhance() binds behaviour to the existing markup and OWNS every binding and
   // listener created inside it - they are torn down automatically on cleanup.
-  return enhance(el, (scope) => {
+  return enhance(el, () => {
     const start = readStart(props); // from data-props
     const [count, setCount] = signal(start);
 
-    const output = scope.querySelector("[data-js-count]");
-    const inc = scope.querySelector("[data-js-inc]");
-    const dec = scope.querySelector("[data-js-dec]");
-    const reset = scope.querySelector("[data-js-reset]");
+    const output = el.querySelector("[data-js-count]");
+    const inc = el.querySelector("[data-js-inc]");
+    const dec = el.querySelector("[data-js-dec]");
+    const reset = el.querySelector("[data-js-reset]");
 
     // Missing markup is a bug, so name it. A throwing init() is reported
     // through the runtime's onError, not left as a counter that does nothing.

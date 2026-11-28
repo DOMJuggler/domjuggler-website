@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Core reactivity"
-publicationDate: "2026-11-27"
+publicationDate: "2026-11-28"
 tags:
   - Concepts
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
@@ -188,7 +188,7 @@ inside an effect, so a binding whose accessor throws stops updating permanently 
 even after the underlying data recovers. A `when()` or `each()` region is driven
 by an effect too, so the same holds for its `condition`, `list`, and `key`
 callbacks - see [Region failures](/docs/dom#region-failures). Guard inside the
-computation instead of letting it throw:
+computation that can throw:
 
 ```js
 // Fragile: one null value disposes the binding for good.
@@ -197,6 +197,9 @@ text(label, () => data().name);
 // Robust: the accessor never throws, so the binding keeps updating.
 text(label, () => data()?.name ?? "");
 ```
+
+If that is a memo, guard inside the memo: a `try`/`catch` around reading it does
+not help, because the effect reruns the memo before its own body runs.
 
 ## `batch(fn)`
 

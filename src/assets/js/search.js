@@ -7,6 +7,7 @@ import { signal } from "domjuggler";
 const SECTION_ORDER = ["Getting started", "Concepts", "Guides", "Reference"];
 
 const [ready, setReady] = signal(false);
+const [failed, setFailed] = signal(false);
 let indexPromise = null;
 let idx = null;
 let docs = [];
@@ -14,6 +15,10 @@ const byId = new Map();
 
 export function searchReady() {
   return ready();
+}
+
+export function searchFailed() {
+  return failed();
 }
 
 function stripHtml(html) {
@@ -29,8 +34,12 @@ export function urlFor(fileName) {
 
 export function loadIndex() {
   if (indexPromise) return indexPromise;
+  setFailed(false);
   indexPromise = fetch("/jsonData/posts.json")
-    .then((r) => r.json())
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
     .then((posts) => {
       docs = posts.map((p) => ({
         id: p.fileName,
@@ -62,6 +71,8 @@ export function loadIndex() {
     })
     .catch((err) => {
       console.error("[search] failed to build index", err);
+      indexPromise = null;
+      setFailed(true);
     });
   return indexPromise;
 }

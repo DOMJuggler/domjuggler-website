@@ -3,7 +3,7 @@
 // the result rows, and the full keyboard model.
 
 import { signal, memo, effect, each, when, on, text, untrack } from "domjuggler";
-import { loadIndex, searchReady, query, allDocs, urlFor } from "./search.js";
+import { loadIndex, searchReady, searchFailed, query, allDocs, urlFor } from "./search.js";
 import { trapFocus, lockScroll, unlockScroll, makeIcon, icons } from "./utils.js";
 
 const optId = (id) => `palette-opt-${id.replace(/[^\w-]/g, "-")}`;
@@ -58,6 +58,10 @@ export function initPalette() {
   // Live result count for screen readers.
   effect(() => {
     if (!open()) return;
+    if (searchFailed()) {
+      countEl.textContent = "Search index failed to load.";
+      return;
+    }
     if (!searchReady()) {
       countEl.textContent = "Loading…";
       return;
@@ -112,12 +116,16 @@ export function initPalette() {
     return a;
   });
 
-  // Loading / empty status (shown only when there are no rows).
+  // Loading / error / empty status (shown only when there are no rows).
   when(resultsEl, () => results().length === 0, () => {
     const div = document.createElement("div");
     div.className = "palette__status";
     text(div, () =>
-      !searchReady() ? "Loading the index…" : `No results for “${q().trim()}”.`,
+      searchFailed()
+        ? "Couldn’t load the search index. Close and reopen to try again."
+        : !searchReady()
+          ? "Loading the index…"
+          : `No results for “${q().trim()}”.`,
     );
     return div;
   });

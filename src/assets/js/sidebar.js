@@ -16,7 +16,7 @@ export function initSidebar() {
       closeBtn: docsSidebar.querySelector("[data-js-sidebar-close]"),
       linkSelector: "a.nav-link",
       hideWhenClosed: false,
-      manageInert: false,
+      manageInert: "mobile",
     });
     initNavGroups(docsSidebar);
     markActiveLinks(docsSidebar, "a.nav-link");
@@ -42,6 +42,8 @@ export function initSidebar() {
 
 function initDrawer({ drawer, backdrop, toggle, closeBtn, linkSelector, hideWhenClosed, manageInert }) {
   const [open, setOpen] = signal(false);
+  const desktop = matchMedia("(min-width: 1024px)");
+  const [isDesktop, setIsDesktop] = signal(desktop.matches);
   let releaseTrap = null;
 
   if (toggle && drawer.id) toggle.setAttribute("aria-controls", drawer.id);
@@ -50,8 +52,9 @@ function initDrawer({ drawer, backdrop, toggle, closeBtn, linkSelector, hideWhen
     const isOpen = open();
     drawer.classList.toggle("is-open", isOpen);
     if (manageInert) {
-      drawer.inert = !isOpen;
-      drawer.setAttribute("aria-hidden", isOpen ? "false" : "true");
+      const hidden = manageInert === "mobile" ? !isOpen && !isDesktop() : !isOpen;
+      drawer.inert = hidden;
+      drawer.setAttribute("aria-hidden", hidden ? "true" : "false");
     }
     if (hideWhenClosed) {
       if (isOpen) drawer.removeAttribute("hidden");
@@ -99,8 +102,8 @@ function initDrawer({ drawer, backdrop, toggle, closeBtn, linkSelector, hideWhen
     if (e.target.closest?.(linkSelector)) closeDrawer({ restore: false });
   });
 
-  const desktop = matchMedia("(min-width: 1024px)");
   const onDesktop = (e) => {
+    setIsDesktop(e.matches);
     if (e.matches) closeDrawer({ restore: false });
   };
   desktop.addEventListener("change", onDesktop);

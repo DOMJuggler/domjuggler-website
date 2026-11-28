@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "TypeScript"
-publicationDate: "2026-11-27"
+publicationDate: "2026-11-28"
 tags:
   - Guides
 excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, how on() infers native event types, and how to type island props safely."
@@ -292,11 +292,13 @@ on(input, "keydown", (event) => {
 });
 ```
 
-Arbitrary event names and targets known only as `EventTarget` intentionally
-fall back to the base `Event`. Narrow or type your custom event explicitly
-when you need its payload. As with the platform API, `event.target` and
-`event.currentTarget` retain their standard broad DOM types, so reading the
-already-typed element in scope is often simplest:
+Arbitrary event names, targets known only as `EventTarget`, and bare `Element`
+references (what `querySelector()` returns without a type argument, matching
+`lib.dom`) intentionally fall back to the base `Event`. Narrow with `instanceof`
+or `querySelector<HTMLElement>(…)` when you want the HTML event map, or type
+your custom event explicitly when you need its payload. As with the platform API,
+`event.target` and `event.currentTarget` retain their standard broad DOM types,
+so reading the already-typed element in scope is often simplest:
 
 ```ts verify
 import { on } from "domjuggler/dom";
@@ -459,15 +461,15 @@ and validate inside each module. The allowlist then has one honest shared type:
 import { createIslandRuntime } from "domjuggler";
 import type { IslandModuleLike } from "domjuggler";
 
-const ISLANDS: Record<string, () => Promise<IslandModuleLike>> = {
-  counter: () => import("./islands/counter.js"),
-  "todo-list": () => import("./islands/todo-list.js"),
-};
+const ISLANDS = new Map<string, () => Promise<IslandModuleLike>>([
+  ["counter", () => import("./islands/counter.js")],
+  ["todo-list", () => import("./islands/todo-list.js")],
+]);
 
 const runtime = createIslandRuntime({
   resolve: (name) => {
     // name comes from data-island - look it up, never build an import from it.
-    const load = ISLANDS[name];
+    const load = ISLANDS.get(name);
     if (!load) throw new Error(`Unknown island: ${name}`);
     return load();
   },

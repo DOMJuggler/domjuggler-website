@@ -25,13 +25,13 @@ function wrapTables() {
 
 // Island modules resolved through an explicit allowlist - never an interpolated
 // import path (see domjuggler SECURITY.md).
-const ISLANDS = {
-  counter: () => import("./islands/counter.js"),
-  "reactive-bindings": () => import("./islands/reactive-bindings.js"),
-  "dynamic-list": () => import("./islands/dynamic-list.js"),
-  "async-data": () => import("./islands/async-data.js"),
-  "lazy-panel": () => import("./islands/lazy-panel.js"),
-};
+const ISLANDS = new Map([
+  ["counter", () => import("./islands/counter.js")],
+  ["reactive-bindings", () => import("./islands/reactive-bindings.js")],
+  ["dynamic-list", () => import("./islands/dynamic-list.js")],
+  ["async-data", () => import("./islands/async-data.js")],
+  ["lazy-panel", () => import("./islands/lazy-panel.js")],
+]);
 
 root(() => {
   initTheme();
@@ -45,7 +45,7 @@ root(() => {
 
   const runtime = createIslandRuntime({
     resolve: (name) => {
-      const load = ISLANDS[name];
+      const load = ISLANDS.get(name);
       if (!load) throw new Error(`Unknown island: ${name}`);
       return load();
     },

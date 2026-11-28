@@ -2,7 +2,7 @@
 layout: "docs"
 activePage: "api"
 title: "API reference"
-publicationDate: "2026-11-27"
+publicationDate: "2026-11-28"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -557,6 +557,8 @@ Behavior:
 - markup already in `parent` is not discovered or hydrated; nodes returned by
   `render` become region-owned and are removed when their row is disposed (see
   [Server-rendered lists](/docs/dom#server-rendered-lists))
+- remove rows through the list; if external DOM code detaches a row node,
+  `each()` reinserts it on the next list update
 - `options.before` inserts the list before an existing child of `parent`
 - an initial row-render failure rolls back every row and removes the anchors
 - a later row-render failure is terminal for structural reconciliation: new

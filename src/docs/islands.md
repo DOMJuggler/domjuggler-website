@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Islands"
-publicationDate: "2026-11-28"
+publicationDate: "2026-11-29"
 tags:
   - Concepts
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
@@ -162,6 +162,10 @@ export function init(element, props) {
   });
 }
 ```
+
+Register cleanup with `onCleanup()` inside the `mount()` or `enhance()` setup.
+`init()` itself runs without an active owner, so an `onCleanup()` called
+directly in it does nothing.
 
 `init()` is synchronous and must return a cleanup function, `null`, or
 `undefined`. Both nullish values mean that no cleanup is needed. Any

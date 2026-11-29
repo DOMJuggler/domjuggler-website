@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Core reactivity"
-publicationDate: "2026-11-28"
+publicationDate: "2026-11-29"
 tags:
   - Concepts
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
@@ -51,8 +51,9 @@ Behavior:
 
 ```js
 const [handler, setHandler] = signal(() => "first");
+const next = () => "next";
 
-setHandler(() => () => "next");
+setHandler(() => next); // stores next; setHandler(next) would run next now
 ```
 
 The setter returns what it stored, so an arrow that ends in that call returns
@@ -124,11 +125,11 @@ const [count, setCount] = signal(0);
 
 const stop = effect(() => {
   console.log(count());
-}); // logs 0 right away
+}); // the effect runs right away: logs 0
 
-setCount(1); // logs 1
+setCount(1); // the effect reruns: logs 1
 stop();
-setCount(2); // logs nothing
+setCount(2); // the effect is disposed: nothing logs
 ```
 
 Behavior:
@@ -139,6 +140,8 @@ Behavior:
 - cleanups registered during the effect run execute before rerun and on disposal
 - the callback may also return a cleanup function, which runs at those same
   points
+- if one of those cleanups disposes the scope the effect belongs to, the effect
+  is disposed with it and does not rerun
 - the callback must be synchronous; Promise-returning callbacks are rejected by
   the types and at runtime
 
@@ -276,13 +279,13 @@ const [user, setUser] = signal("Ada");
 
 effect(() => {
   const path = page(); // tracked: a new page reruns this effect
-  const name = untrack(() => user()); // not tracked: a new user does not
+  const name = untrack(user); // not tracked: a new user does not
   console.log(`${name} viewed ${path}`);
-}); // logs "Ada viewed /home"
+}); // the effect runs right away: logs "Ada viewed /home"
 
-setPage("/pricing"); // logs "Ada viewed /pricing"
-setUser("Grace"); // logs nothing
-setPage("/docs"); // logs "Grace viewed /docs"
+setPage("/pricing"); // the effect reruns: logs "Ada viewed /pricing"
+setUser("Grace"); // the effect does not rerun
+setPage("/docs"); // the effect reruns: logs "Grace viewed /docs"
 ```
 
 Changing only the user logs nothing, but the next page view shows the new name:

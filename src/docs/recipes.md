@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Recipes"
-publicationDate: "2026-11-28"
+publicationDate: "2026-11-29"
 tags:
   - Guides
 excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
@@ -651,7 +651,7 @@ Returning the row element is the common case. Returning the whole clone works
 too: `when()` and `each()` capture a fragment's children up front and track
 those, so a template with several top-level nodes stays a single keyed row. The
 one place a fragment is rejected is as a region's *parent* - see
-[Region parents](/docs/api#region-parents) - because inserting it would move the
+[Region parents](/docs/dom#region-parents) - because inserting it would move the
 anchors out and leave the region pointing at an empty container.
 
 ## Cancellable Async Work

@@ -82,14 +82,12 @@ export function allDocs() {
   return docs;
 }
 
-function escapeTerm(t) {
-  return t.replace(/[~^:*+\-]/g, "");
-}
-
 // Fuzzy: exact + prefix + edit-distance-1 per term, title-boosted.
 export function query(q) {
   if (!idx) return [];
-  const terms = q.trim().split(/\s+/).map(escapeTerm).filter(Boolean);
+  // Split on anything but word characters: "data-island", "enhance()", and
+  // "<template>" then match the indexed words, and no Lunr syntax gets through.
+  const terms = q.trim().split(/[^\w]+/).filter(Boolean);
   if (terms.length === 0) return [];
 
   const lunrQuery = terms.map((t) => `${t} ${t}* ${t}~1`).join(" ");

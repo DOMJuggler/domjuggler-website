@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "TypeScript"
-publicationDate: "2026-11-29"
+publicationDate: "2026-12-01"
 tags:
   - Guides
 excerpt: "domjuggler ships its own types. How signals infer, where prop() is type-safe, how on() infers native event types, and how to type island props safely."
@@ -367,7 +367,7 @@ when(panel, open, renderNothing);
 `DomContentResult` only when you annotate the builder itself:
 
 ```ts
-const empty: DomContentResult = undefined;
+const empty: DomContent = undefined;
 const build: () => DomContentResult = renderNothing;
 ```
 

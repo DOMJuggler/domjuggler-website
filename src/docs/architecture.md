@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-12-01"
+publicationDate: "2026-12-02"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -115,6 +115,12 @@ architectural decision, not a refactor:
 - **Two-colour propagation** (`dirty` for direct subscribers, `check`
   downstream) plus per-source version snapshots gives glitch-free diamonds with
   minimal recompute. A memo bumps its version only when its output changes.
+- **A dependency check repeats while it writes.** Validating a `check` node
+  recomputes its stale memo sources in read order, and a memo body or cleanup
+  may write a signal that a source validated earlier depends on. The node
+  becomes clean only after a pass that wrote nothing. Memos that keep writing
+  each other's inputs never get there: they fail after 1,000 passes with
+  `Reactive update depth exceeded.`
 - **Flush happens only at `batchDepth === 0 && executionDepth === 0`** -
   synchronous outside computations, queued and deduplicated inside them. Event
   handlers are not auto-batched.

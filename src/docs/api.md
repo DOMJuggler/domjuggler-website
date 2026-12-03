@@ -2,7 +2,7 @@
 layout: "docs"
 activePage: "api"
 title: "API reference"
-publicationDate: "2026-12-01"
+publicationDate: "2026-12-03"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -851,6 +851,8 @@ runtime.scan(); // counter starts right away, mobile-menu when the query matches
   other value is reported to `onError`, and that island does not start.
 - `onError` gets the failures of scanned islands. It must not throw: nothing
   catches what it throws.
+- The runtime calls these callbacks untracked and outside any scope, even when
+  `scan()` runs inside an `effect()`.
 - Where the browser has no `requestIdleCallback`, an `idle` island starts on a
   short timer, and `idleTimeout` does not apply.
 - In TypeScript, a concrete props type, as in

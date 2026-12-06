@@ -170,7 +170,7 @@ if (host) {
 &lt;/script&gt;
 &lt;script type="module" src="/assets/js/main.js"&gt;&lt;/script&gt;</code></pre>
         <p class="code-pair__label">JS - the part of /assets/js/main.js that starts the island runtime once</p>
-        <pre><code class="language-js">import { root, onCleanup, createIslandRuntime } from "domjuggler";
+        <pre><code class="language-js">import { createIslandRuntime } from "domjuggler";
 
 const ISLANDS = new Map([
   ["counter", () =&gt; import("./islands/counter.js")],
@@ -180,22 +180,20 @@ const ISLANDS = new Map([
   ["lazy-panel", () =&gt; import("./islands/lazy-panel.js")],
 ]);
 
-root(() =&gt; {
-  const runtime = createIslandRuntime({
-    resolve: (name) =&gt; {
-      const load = ISLANDS.get(name);
-      if (!load) throw new Error("Unknown island: " + name);
-      return load();
-    },
-    // Scan-owned failures arrive here; caller-owned hydrate() rejects.
-    onError: (error, element, name) =&gt; {
-      console.error("[island:" + (name ?? "?") + "]", error);
-    },
-  });
+const runtime = createIslandRuntime({
+  resolve: (name) =&gt; {
+    const load = ISLANDS.get(name);
+    if (!load) throw new Error("Unknown island: " + name);
+    return load();
+  },
+  // Scan-owned failures arrive here; caller-owned hydrate() rejects.
+  onError: (error, element, name) =&gt; {
+    console.error("[island:" + (name ?? "?") + "]", error);
+  },
+});
 
-  const cleanupIslands = runtime.scan(document);
-  onCleanup(cleanupIslands);
-});</code></pre>
+// The islands live as long as the page, so scan()'s cleanup is never needed.
+runtime.scan(document);</code></pre>
       </details>
 
       <div class="examples-grid">

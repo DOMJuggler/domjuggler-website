@@ -3,7 +3,7 @@
 // vendored standalone build. All page chrome is enhancement-first; live demos
 // are islands hydrated on demand.
 
-import { root, onCleanup, createIslandRuntime } from "domjuggler";
+import { root, createIslandRuntime } from "domjuggler";
 import { initTheme } from "./theme.js";
 import { initSidebar } from "./sidebar.js";
 import { initToc } from "./toc.js";
@@ -42,18 +42,19 @@ root(() => {
   initTabs();
   initPalette();
   initBasicExamples();
-
-  const runtime = createIslandRuntime({
-    resolve: (name) => {
-      const load = ISLANDS.get(name);
-      if (!load) throw new Error(`Unknown island: ${name}`);
-      return load();
-    },
-    // Scan-owned failures arrive here; caller-owned hydrate() rejects.
-    onError: (err, el, name) => {
-      console.error(`[island:${name ?? "?"}]`, err);
-    },
-  });
-  const cleanupIslands = runtime.scan(document);
-  onCleanup(cleanupIslands);
 });
+
+const runtime = createIslandRuntime({
+  resolve: (name) => {
+    const load = ISLANDS.get(name);
+    if (!load) throw new Error(`Unknown island: ${name}`);
+    return load();
+  },
+  // Scan-owned failures arrive here; caller-owned hydrate() rejects.
+  onError: (err, el, name) => {
+    console.error(`[island:${name ?? "?"}]`, err);
+  },
+});
+
+// The islands live as long as the page, so scan()'s cleanup is never needed.
+runtime.scan(document);

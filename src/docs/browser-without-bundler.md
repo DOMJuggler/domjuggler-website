@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Browser without a bundler"
-publicationDate: "2026-11-28"
+publicationDate: "2026-12-06"
 tags:
   - Getting started
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
@@ -32,7 +32,7 @@ All three load the **same public API**. The self-hosted and import-map paths use
 one file - `domjuggler.js` - that contains the entire surface
 (`signal`, `memo`, `effect`, `batch`, `root`, `onCleanup`, `untrack`, `attr`,
 `classList`, `style`, `prop`, `text`, `on`, `enhance`, `mount`, `when`, `each`,
-`createIslandRuntime`). It is about 6.5 KB gzipped.
+`createIslandRuntime`). It is about 6.6 KB gzipped.
 
 ## 1. CDN (esm.sh)
 

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Recipes"
-publicationDate: "2026-11-29"
+publicationDate: "2026-12-06"
 tags:
   - Guides
 excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
@@ -476,12 +476,13 @@ list for good - later writes are ignored - so de-duplicate before you set (see
 <ul data-todos></ul>
 ```
 
-```js
+```js verify
 import { signal } from "domjuggler/core";
 import { each, enhance, on, text } from "domjuggler/dom";
 
 const list = document.querySelector("[data-todos]"); // the <ul> you pass in
 const [todos, setTodos] = signal([{ id: 1, label: "First" }]);
+let nextId = 2;
 
 if (list) {
   enhance(list, () => {
@@ -492,9 +493,12 @@ if (list) {
       (todo) => {
         const li = document.createElement("li"); // row node returned to each()
         const label = document.createElement("span");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove";
         text(label, () => todo().label); // live same-key item
-        li.append(label);
-        on(li.appendChild(removeButton()), "click", () =>
+        li.append(label, remove);
+        on(remove, "click", () =>
           setTodos((items) => items.filter((item) => item.id !== todo().id)),
         );
         return li;
@@ -504,7 +508,7 @@ if (list) {
 }
 
 function addTodo(label) {
-  setTodos((items) => [...items, { id: nextId(), label }]);
+  setTodos((items) => [...items, { id: nextId++, label }]);
 }
 ```
 

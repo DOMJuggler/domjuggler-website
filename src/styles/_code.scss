@@ -33,7 +33,9 @@ pre.hljs-pre {
   }
 }
 
-.prose pre {
+// Only a <pre> not yet wrapped by code-copy.js (or without JS). Once wrapped,
+// .code-block takes the prose gap, and the copy button sits on the pre's edge.
+.prose > pre {
   margin-top: 1.15rem;
 }
 

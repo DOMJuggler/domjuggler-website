@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Lifecycle & cleanup"
-publicationDate: "2026-11-29"
+publicationDate: "2026-12-06"
 tags:
   - Concepts
 excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
@@ -582,6 +582,12 @@ Do this instead:
 cleanup();
 root.remove();
 ```
+
+Skipping the cleanup throws no error. The removed DOM stays in memory as long
+as page-level state it was bound to, and every write still updates it. Each
+swap adds another copy;
+[Re-enhance Replaced HTML](/docs/recipes#re-enhance-replaced-html) shows the
+swap pattern.
 
 For a runnable route-level version of this pattern, see
 [hybrid-navigation](https://github.com/domjuggler/domjuggler/blob/main/examples/hybrid-navigation/README.md): it disposes the

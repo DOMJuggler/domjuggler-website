@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "DOM guide"
-publicationDate: "2026-12-06"
+publicationDate: "2026-12-07"
 tags:
   - Concepts
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
@@ -245,6 +245,11 @@ Removal rules:
 - `false`, `null`, and `undefined` remove the attribute
 - everything else is converted to string and set
 - `""` sets an empty attribute
+
+That includes `true`, which is written as `"true"` on purpose. A boolean
+attribute like `disabled` is on whatever its value is, and attributes that read
+their value need the text: `aria-hidden=""` hides nothing, and `draggable=""`
+does not make an element draggable.
 
 `attr()` removes the attribute when the resolved value is `false`, `null`, or
 `undefined`, which is what you want for boolean attributes like `disabled`. ARIA

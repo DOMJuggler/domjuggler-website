@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Architecture"
-publicationDate: "2026-12-06"
+publicationDate: "2026-12-07"
 tags:
   - Reference
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
@@ -177,8 +177,10 @@ architectural decision, not a refactor:
   retried only on a write that still reaches it.
 - **A circular write finishes marking before it throws.** A write that reaches
   a running memo commits, marks every other subscriber, and only then throws
-  `Circular reactive update detected.`, so catching the error leaves no
-  subscriber stale.
+  `Circular reactive update detected.`, so catching the error leaves no other
+  subscriber stale. The running memo itself is not marked: if its own
+  computation catches the error, it caches a value computed from the input it
+  read before the write.
 - **DOM calls that can run custom element callbacks are untracked and
   ownerless**, like an `on()` handler: binding writes, inserting, moving, and
   removing region nodes, and `mount()` clearing its container. A write's own

@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Islands"
-publicationDate: "2026-12-12"
+publicationDate: "2026-12-13"
 tags:
   - Concepts
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
@@ -197,6 +197,9 @@ export function init(element, props) {}
 ```js verify
 export default function init(element, props) {}
 ```
+
+A module that has both runs its named `init`, so TypeScript checks an `init`
+next to a default export as an init function too.
 
 For a host that remains placed, a resolved value without one of these `init`
 shapes is a hydration failure: scheduled hydration reports it through `onError`,

@@ -2,7 +2,7 @@
 layout: "docs"
 activePage: "api"
 title: "API reference"
-publicationDate: "2026-12-12"
+publicationDate: "2026-12-13"
 tags:
   - Reference
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
@@ -58,7 +58,7 @@ setCount(5); // set a value
 setCount((current) => current + 1); // or compute it from the current one: 6
 setCount(6); // an equal value (by Object.is) notifies nothing
 
-const stored = setCount(10); // the setter returns what it stored: 10
+const stored = setCount(10); // the setter returns the value after the write: 10
 
 // A signal can hold a function too. Wrap it when you set it, because the
 // setter calls any function it gets:

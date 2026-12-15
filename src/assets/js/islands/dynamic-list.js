@@ -47,6 +47,7 @@ export function init(el) {
 
       const remove = document.createElement("button");
       remove.type = "button";
+      remove.className = "button button--secondary button--sm";
       remove.textContent = "Remove";
       on(remove, "click", () => {
         setItems((arr) => arr.filter((x) => x.id !== item().id));

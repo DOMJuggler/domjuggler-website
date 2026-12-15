@@ -45,7 +45,7 @@ function initMountCounter() {
     output.className = "widget-count";
     row.className = "widget-row";
     increment.type = "button";
-    increment.className = "button button--primary button--sm";
+    increment.className = "button button--secondary button--sm";
     increment.textContent = "+ Increment";
     reset.type = "button";
     reset.className = "button button--secondary button--sm";

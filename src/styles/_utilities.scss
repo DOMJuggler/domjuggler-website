@@ -83,7 +83,8 @@
   }
 }
 
-// Primary / secondary buttons (landing CTAs, demo controls).
+// Buttons. Primary is only for the main link of a landing or 404 pair;
+// everything else is secondary, so controls that sit together look the same.
 .button {
   display: inline-flex;
   align-items: center;
@@ -123,18 +124,21 @@
   }
 }
 
+// A solid background and a clear edge: without them, a filled button beside it
+// looks bigger at the same size.
 .button--secondary {
-  background: transparent;
+  background: var(--color-bg);
   color: var(--color-text-strong);
-  border-color: var(--color-border-strong);
+  border-color: var(--color-border-control);
 
   &:hover {
-    background: var(--color-hover);
+    background: var(--color-surface-2);
   }
 }
 
+// Control size: the same height as the header controls and the demo inputs.
 .button--sm {
-  height: 34px;
+  height: 36px;
   padding: 0 0.85rem;
   font-size: 0.875rem;
 }

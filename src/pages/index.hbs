@@ -116,7 +116,7 @@ if (counter) {
     // Start from the count the server rendered.
     const [count, setCount] = signal(Number(output.textContent));
 
-    text(output, () =&gt; count());
+    text(output, count);
     on(button, "click", () =&gt; setCount((n) =&gt; n + 1));
   });
 
@@ -138,7 +138,7 @@ if (counter) {
     const [count, setCount] = signal(0);
 
     const output = document.createElement("output");
-    text(output, () =&gt; count());
+    text(output, count);
 
     const button = document.createElement("button");
     button.textContent = "+1";

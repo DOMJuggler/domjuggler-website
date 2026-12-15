@@ -52,7 +52,7 @@ export function init(el) {
       pendingRequest?.abort();
     });
 
-    text(statusEl, () => state());
+    text(statusEl, state);
     effect(() => statusEl.classList.toggle("is-loading", state() === "loading"));
 
     on(button, "click", async () => {

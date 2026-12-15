@@ -4,9 +4,9 @@ title: "Getting started"
 publicationDate: "2026-12-13"
 tags:
   - Getting started
-excerpt: "Install domjuggler, enhance your first element, and wire up reactive state with signals and effects."
+excerpt: "Install domjuggler, enhance your first element, and wire up reactive state with signals."
 ogTitle: "domjuggler - Getting started"
-ogDescription: "Install domjuggler, enhance your first element, and wire up reactive state with signals and effects."
+ogDescription: "Install domjuggler, enhance your first element, and wire up reactive state with signals."
 ogUrl: "https://domjuggler.com/docs/getting-started"
 prev: "/docs"
 prevTitle: "Overview"

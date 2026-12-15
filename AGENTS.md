@@ -37,8 +37,6 @@ Keep these deliberate differences:
 - `index.md` says "This documentation" and adds the Examples-page pointer
   before the library-repository examples note.
 - `api.md` adds that website copies of the snippets are checked during sync.
-- `browser-without-bundler.md` drops the esm.sh "after publish" caveats; the
-  site launches after the npm release.
 
 ## Runtime and Examples
 

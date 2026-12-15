@@ -1,7 +1,7 @@
 ---
 layout: "docs"
 title: "Islands"
-publicationDate: "2026-12-13"
+publicationDate: "2026-12-14"
 tags:
   - Concepts
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
@@ -133,7 +133,7 @@ project's root layout, which is why the
 `idleTimeout` is forwarded as the maximum wait for `requestIdleCallback`.
 `visibleRootMargin` is forwarded to `IntersectionObserver`, so a positive
 margin can start loading shortly before the element reaches the viewport.
-These are runtime-wide defaults for their respective strategies; they do not
+These are runtime-wide settings for their respective strategies; they do not
 change `load` or `media` islands. On platforms without the relevant API, the
 [fallback behavior](#exact-fallback-semantics) below still applies.
 

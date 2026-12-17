@@ -123,8 +123,7 @@ function cleanPath(value) {
   const url = new URL(value, location.origin);
   let path = url.pathname.replace(/\/+$/, "") || "/";
   path = path.replace(/\/index\.html$/, "") || "/";
-  path = path.replace(/\.html$/, "");
-  return path === "/docs/index" ? "/docs" : path;
+  return path.replace(/\.html$/, "");
 }
 
 function markActiveLinks(container, selector) {

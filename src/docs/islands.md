@@ -7,7 +7,7 @@ tags:
 excerpt: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
 ogTitle: "domjuggler - Islands"
 ogDescription: "Hydrate interactive regions on demand with the islands runtime and activation strategies."
-ogUrl: "https://domjuggler.com/docs/islands"
+ogUrl: "https://www.domjuggler.com/docs/islands"
 prev: "/docs/lifecycle-and-cleanup"
 prevTitle: "Lifecycle & cleanup"
 next: "/docs/recipes"

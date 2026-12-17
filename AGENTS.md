@@ -11,7 +11,7 @@ The library ([domjuggler/domjuggler](https://github.com/domjuggler/domjuggler),
 usually at `../domjuggler`) owns the documentation. Never edit it from here;
 report library text that looks wrong instead of diverging.
 
-- `src/docs/*.md` mirror the library's `docs/*.md` (`README.md` → `index.md`).
+- `src/docs/*.md` mirror the library's `docs/*.md` (`README.md` → `overview.md`).
 - No website-only docs pages. When the library adds, removes, or renames a doc,
   do the same here: the page (its `tags` name the sidebar group search uses),
   `src/partials/docs-sidebar-left.hbs`, the neighbours' `prev`/`next` front
@@ -23,7 +23,7 @@ Copy the library body, then apply only these transforms:
 
 - Drop the H1; keep the page's front matter and bump `publicationDate`.
 - Links: `./X.md` and bare `X.md` → `/docs/X` (keeping `#anchors`),
-  `./README.md` → `/docs`, `../path` →
+  `./README.md` → `/docs/overview`, `../path` →
   `https://github.com/domjuggler/domjuggler/blob/main/path` (`tree/` for
   directories).
 - Pipe tables → HTML `<table>`; Harold's Markdown does not render tables.
@@ -34,7 +34,7 @@ Copy the library body, then apply only these transforms:
 
 Keep these deliberate differences:
 
-- `index.md` says "This documentation" and adds the Examples-page pointer
+- `overview.md` says "This documentation" and adds the Examples-page pointer
   before the library-repository examples note.
 - `api.md` adds that website copies of the snippets are checked during sync.
 

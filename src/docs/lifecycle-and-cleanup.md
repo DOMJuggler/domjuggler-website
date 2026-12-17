@@ -7,7 +7,7 @@ tags:
 excerpt: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
 ogTitle: "domjuggler - Lifecycle & cleanup"
 ogDescription: "How ownership scopes, cleanup, and disposal work - and how to keep effects and listeners leak-free."
-ogUrl: "https://domjuggler.com/docs/lifecycle-and-cleanup"
+ogUrl: "https://www.domjuggler.com/docs/lifecycle-and-cleanup"
 prev: "/docs/dom"
 prevTitle: "DOM guide"
 next: "/docs/islands"

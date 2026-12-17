@@ -7,7 +7,7 @@ tags:
 excerpt: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
 ogTitle: "domjuggler - Browser without a bundler"
 ogDescription: "Use domjuggler straight in the browser with an import map and the standalone build - no build step required."
-ogUrl: "https://domjuggler.com/docs/browser-without-bundler"
+ogUrl: "https://www.domjuggler.com/docs/browser-without-bundler"
 prev: "/docs/getting-started"
 prevTitle: "Getting started"
 next: "/docs/core"

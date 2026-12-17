@@ -7,7 +7,7 @@ tags:
 excerpt: "domjuggler is a tiny, fine-grained reactive library for enhancing server-rendered HTML - no bundler, no framework."
 ogTitle: "domjuggler - Overview"
 ogDescription: "domjuggler is a tiny, fine-grained reactive library for enhancing server-rendered HTML - no bundler, no framework."
-ogUrl: "https://domjuggler.com/docs"
+ogUrl: "https://www.domjuggler.com/docs/overview"
 next: "/docs/getting-started"
 nextTitle: "Getting started"
 ---

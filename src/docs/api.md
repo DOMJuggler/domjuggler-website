@@ -8,7 +8,7 @@ tags:
 excerpt: "Every export in domjuggler, with signatures and behavior notes."
 ogTitle: "domjuggler - API reference"
 ogDescription: "Every export in domjuggler, with signatures and behavior notes."
-ogUrl: "https://domjuggler.com/docs/api"
+ogUrl: "https://www.domjuggler.com/docs/api"
 prev: "/docs/typescript"
 prevTitle: "TypeScript"
 next: "/docs/architecture"

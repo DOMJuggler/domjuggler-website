@@ -7,7 +7,7 @@ tags:
 excerpt: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
 ogTitle: "domjuggler - Core reactivity"
 ogDescription: "The reactive primitives: signal, memo, effect, batch, root, onCleanup, and untrack."
-ogUrl: "https://domjuggler.com/docs/core"
+ogUrl: "https://www.domjuggler.com/docs/core"
 prev: "/docs/browser-without-bundler"
 prevTitle: "Browser without a bundler"
 next: "/docs/dom"

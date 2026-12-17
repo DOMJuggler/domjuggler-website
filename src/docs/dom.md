@@ -7,7 +7,7 @@ tags:
 excerpt: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
 ogTitle: "domjuggler - DOM guide"
 ogDescription: "Enhancement-first DOM helpers: enhance, mount, text, attr, prop, classList, style, on, when, and each."
-ogUrl: "https://domjuggler.com/docs/dom"
+ogUrl: "https://www.domjuggler.com/docs/dom"
 prev: "/docs/core"
 prevTitle: "Core reactivity"
 next: "/docs/lifecycle-and-cleanup"

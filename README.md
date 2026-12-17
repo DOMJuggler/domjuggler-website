@@ -44,7 +44,7 @@ warranty of any kind. The author is not liable for any damages or issues arising
 from their use; review and test before relying on them in production.
 
 **Privacy.** The site sets no cookies and runs no analytics or third-party
-requests at runtime. Full details on the [legal page](https://domjuggler.com/legal).
+requests at runtime. Full details on the [legal page](https://www.domjuggler.com/legal).
 
 ### Vendored third-party
 

@@ -7,12 +7,12 @@ tags:
 excerpt: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
 ogTitle: "domjuggler - Architecture"
 ogDescription: "How domjuggler is structured: the reactive graph, one-instance-per-page, and HTML sink safety."
-ogUrl: "https://domjuggler.com/docs/architecture"
+ogUrl: "https://www.domjuggler.com/docs/architecture"
 prev: "/docs/api"
 prevTitle: "API reference"
 ---
 This page is for people changing domjuggler. To learn the library, start with
-[Docs Home](/docs); for cleanup and memory leaks, read
+[Docs Home](/docs/overview); for cleanup and memory leaks, read
 [Lifecycle and Cleanup](/docs/lifecycle-and-cleanup).
 
 `domjuggler` has three public layers: `core` holds the reactive state, `dom`

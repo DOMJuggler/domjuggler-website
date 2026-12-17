@@ -30,10 +30,9 @@ function readBody(html) {
   };
 }
 
-// posts.json fileName ("core.html", "index.html") -> root-absolute clean doc URL.
+// posts.json fileName ("core.html") -> root-absolute clean doc URL.
 export function urlFor(fileName) {
-  const slug = fileName.replace(/\.html$/, "");
-  return slug === "index" ? "/docs" : `/docs/${slug}`;
+  return `/docs/${fileName.replace(/\.html$/, "")}`;
 }
 
 export function loadIndex() {

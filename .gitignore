@@ -6,5 +6,4 @@ build
 # Agent files written by scripts/generate-meta.mjs on every build/start
 src/statics/llms.txt
 src/statics/llms-full.txt
-src/statics/docs.md
 src/statics/docs/

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://domjuggler.com/sitemap.xml
+Sitemap: https://www.domjuggler.com/sitemap.xml

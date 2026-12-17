@@ -7,7 +7,7 @@ tags:
 excerpt: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
 ogTitle: "domjuggler - Recipes"
 ogDescription: "Practical patterns for common UI: toggles, forms, lists, fetching, and guarded selectors."
-ogUrl: "https://domjuggler.com/docs/recipes"
+ogUrl: "https://www.domjuggler.com/docs/recipes"
 prev: "/docs/islands"
 prevTitle: "Islands"
 next: "/docs/typescript"
